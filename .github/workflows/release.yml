@@ -1,0 +1,108 @@
+name: Build Koteka Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Récupérer le projet
+        uses: actions/checkout@v4
+
+      - name: Installer Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Installer Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.35.7'
+          channel: stable
+      
+      - name: Installer les dépendances
+        run: flutter pub get
+
+      - name: Préparer les propriétés Android
+        run: cp android/local.defaults.properties.example android/local.defaults.properties
+     
+      - name: Préparer les fichiers environnement
+        env:
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
+        run: |
+          if [ -z "$SUPABASE_URL" ]; then
+            echo "ERREUR : SUPABASE_URL est vide"
+            exit 1
+          fi
+
+          if [ -z "$SUPABASE_ANON_KEY" ]; then
+            echo "ERREUR : SUPABASE_ANON_KEY est vide"
+            exit 1
+          fi
+
+          case "$SUPABASE_URL" in
+            https://*.supabase.co) ;;
+            *)
+              echo "ERREUR : SUPABASE_URL n'est pas valide"
+              exit 1
+              ;;
+          esac
+
+          cp map_key.env.example map_key.env
+          printf 'SUPABASE_URL=%s\nSUPABASE_ANON_KEY=%s\n' "$SUPABASE_URL" "$SUPABASE_ANON_KEY" > .env
+          echo "Configuration Supabase OK"
+      - name: Préparer Firebase
+        env:
+          FIREBASE_CONFIG_BASE64: ${{ secrets.FIREBASE_CONFIG_BASE64 }}
+        run: |
+          set -eu
+          : "${FIREBASE_CONFIG_BASE64:?Missing FIREBASE_CONFIG_BASE64}"
+          printf '%s' "$FIREBASE_CONFIG_BASE64" | base64 --decode > android/app/google-services.json
+
+      - name: Installer les dépendances Flutter
+        run: |
+          flutter clean
+          flutter pub get
+
+      - name: Préparer la signature originale
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          set -eu
+          : "${KEYSTORE_BASE64:?Missing KEYSTORE_BASE64}"
+          : "${KEYSTORE_PASSWORD:?Missing KEYSTORE_PASSWORD}"
+          : "${KEY_ALIAS:?Missing KEY_ALIAS}"
+          : "${KEY_PASSWORD:?Missing KEY_PASSWORD}"
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/koteka.jks"
+          printf 'storeFile=%s\nstorePassword=%s\nkeyAlias=%s\nkeyPassword=%s\n' "$RUNNER_TEMP/koteka.jks" "$KEYSTORE_PASSWORD" "$KEY_ALIAS" "$KEY_PASSWORD" > android/key.properties
+
+      - name: Compiler APK
+        run: flutter build apk --release
+
+      - name: Vérifier le certificat original
+        run: |
+          set -eu
+          signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
+          "$signer" verify --print-certs build/app/outputs/flutter-apk/app-release.apk > "$RUNNER_TEMP/cert.txt"
+          grep -Fxi 'Signer #1 certificate SHA-256 digest: b472dfa7d5df93759ac053e36277500576e1457b8078515b8d9730a66bdd851d' "$RUNNER_TEMP/cert.txt"
+
+      - name: Nettoyer la clé
+        if: always()
+        run: rm -f "$RUNNER_TEMP/koteka.jks" android/key.properties
+
+      - name: Sauvegarder APK Koteka
+        uses: actions/upload-artifact@v4
+        with:
+          name: koteka-release-apk
+          path: build/app/outputs/flutter-apk/app-release.apk
