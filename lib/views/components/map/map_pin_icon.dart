@@ -3,11 +3,10 @@ import 'dart:typed_data';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 /// Utility class for creating custom map pin icons with optional labels and glow effects.
 class MapPinIconBuilder {
-  static Future<BitmapDescriptor> buildPinIconFromImage({
+  static Future<Uint8List> buildPinIconFromImage({
     required ui.Image image,
     required double size,
     required Color borderColor,
@@ -146,10 +145,10 @@ class MapPinIconBuilder {
     final ByteData? byteData = await result.toByteData(
       format: ui.ImageByteFormat.png,
     );
-    return BitmapDescriptor.fromBytes(byteData!.buffer.asUint8List());
+    return byteData!.buffer.asUint8List(byteData.offsetInBytes, byteData.lengthInBytes);
   }
 
-  static Future<BitmapDescriptor> buildPinIconFromNetwork({
+  static Future<Uint8List> buildPinIconFromNetwork({
     required String imageUrl,
     required double size,
     required Color borderColor,
