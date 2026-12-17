@@ -8,11 +8,16 @@ permissions:
 
 jobs:
   build:
+    if: github.ref == 'refs/heads/main'
+    environment: production-signing
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
       - name: Récupérer le projet
         uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Installer Java
         uses: actions/setup-java@v4
@@ -104,5 +109,7 @@ jobs:
       - name: Sauvegarder APK Koteka
         uses: actions/upload-artifact@v4
         with:
+          if-no-files-found: error
+          retention-days: 7
           name: koteka-release-apk
           path: build/app/outputs/flutter-apk/app-release.apk
