@@ -4,11 +4,16 @@ on:
   push:
     branches:
       - main
+      - localisation-v1
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 45
 
     steps:
       - name: Récupérer le projet
@@ -90,6 +95,12 @@ jobs:
         run: |
           flutter clean
           flutter pub get
+
+      - name: Vérifier le code
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+
+      - name: Exécuter les tests
+        run: flutter test
 
       - name: Compiler APK
         run: flutter build apk --debug
