@@ -223,14 +223,11 @@ class _FavoritePlacesScreenState
             BorderRadius.circular(14),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (_) => PlaceScreen(
-                  annonce: annonce,
-                ),
-              ),
+          onTap: () async {
+            final blocked = await Navigator.of(context).push<bool>(
+              MaterialPageRoute(builder: (_) => PlaceScreen(annonce: annonce)),
             );
+            if (blocked == true && mounted) await favVM.loadFavorites();
           },
           child: Padding(
             padding: const EdgeInsets.all(10),
@@ -364,3 +361,4 @@ class _FavoritePlacesScreenState
     );
   }
 }
+

@@ -1,3 +1,4 @@
+import 'package:flutter_marketplace_template/screens/koteka_legal_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_marketplace_template/main.dart';
 import 'package:flutter_marketplace_template/screens/auth/welcome_screen.dart';
@@ -22,7 +23,7 @@ class AuthGate extends StatelessWidget {
 
         // If there's a session -> HomePage, if not -> LoginPage
         if (session != null) {
-          return NavigationScreen(); // e.g. main screen after login
+          return KotekaTermsGate(key: ValueKey(session.user.id), child: const NavigationScreen());
         } else {
           return WelcomeScreen(); // e.g. login / registration screen
         }
@@ -30,3 +31,4 @@ class AuthGate extends StatelessWidget {
     );
   }
 }
+

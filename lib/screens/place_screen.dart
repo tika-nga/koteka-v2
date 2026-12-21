@@ -1,3 +1,4 @@
+import 'package:flutter_marketplace_template/services/koteka_safety.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -368,6 +369,33 @@ class _PlaceScreenState extends State<PlaceScreen> {
         backgroundColor: Colors.white,
         foregroundColor: _primaryColor,
         elevation: 0,
+        actions: [
+          if (annonce.userId != null && annonce.userId!.isNotEmpty &&
+              !_isOwnAnnonce && context.read<IUserService>().getCurrentUserId() != null)
+            PopupMenuButton<String>(
+              tooltip: 'Signalement et sécurité',
+              onSelected: (choice) async {
+                final target = annonce.userId!;
+                if (choice == 'block') {
+                  final blocked = await KotekaSafety.confirmBlock(context, target, annonce.title);
+                  if (blocked && mounted) {
+                    if (!context.mounted) return;
+                    context.read<FavoritePlacesViewModel>().loadFavorites();
+                    Navigator.of(context).pop(true);
+                  }
+                } else {
+                  await KotekaSafety.showReport(context, target: target,
+                    kind: choice == 'ad' ? 'annonce' : 'utilisateur',
+                    annonceId: choice == 'ad' ? annonce.id : null);
+                }
+              },
+              itemBuilder: (_) => const [
+                PopupMenuItem(value: 'ad', child: Text('Signaler cette annonce')),
+                PopupMenuItem(value: 'user', child: Text('Signaler le vendeur')),
+                PopupMenuItem(value: 'block', child: Text('Bloquer le vendeur')),
+              ],
+            ),
+        ],
         title: Text(
           annonce.isService
               ? 'Détail de la prestation'
@@ -686,3 +714,4 @@ class _PlaceScreenState extends State<PlaceScreen> {
     );
   }
 }
+

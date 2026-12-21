@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import 'package:flutter_marketplace_template/adapters/app_bar.dart';
+import 'package:flutter_marketplace_template/services/koteka_safety.dart';
 import 'package:flutter_marketplace_template/models/message.dart';
 import 'package:flutter_marketplace_template/view_models/chat_view_model.dart';
 
@@ -92,6 +92,25 @@ class _ChatScreenState extends State<ChatScreen> {
     );
   }
 
+  Future<void> _safetyAction(String choice) async {
+    try {
+      final person = await KotekaSafety.conversationParticipant(widget.chatId);
+      if (!mounted) return;
+      if (person == null) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Contact indisponible.')));
+        return;
+      }
+      if (choice == 'block') {
+        final blocked = await KotekaSafety.confirmBlock(context, person['id']!, person['label']!);
+        if (blocked && mounted) Navigator.of(context).pop(true);
+      } else {
+        await KotekaSafety.showReport(context, target: person['id']!, kind: 'utilisateur');
+      }
+    } catch (_) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Action impossible. Réessayez.')));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final chatVM = context.watch<ChatViewModel>();
@@ -99,10 +118,18 @@ class _ChatScreenState extends State<ChatScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFFF5F5F7),
 
-      appBar: CustomAppBar(
-        showTitle: false,
-        showMenu: false,
-        showChat: false,
+      appBar: AppBar(
+        title: const Text('Conversation'),
+        actions: [
+          PopupMenuButton<String>(
+            tooltip: 'Signalement et sécurité',
+            onSelected: _safetyAction,
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'report', child: Text('Signaler cet utilisateur')),
+              PopupMenuItem(value: 'block', child: Text('Bloquer cet utilisateur')),
+            ],
+          ),
+        ],
       ),
 
       body: SafeArea(
@@ -175,10 +202,16 @@ class _ChatScreenState extends State<ChatScreen> {
                           message.senderId ==
                               chatVM.userId;
 
-                      return _MessageBubble(
-                        message: message,
-                        isMine: isMine,
-                      );
+                      if (isMine) return _MessageBubble(message: message, isMine: true);
+                      return Row(children: [
+                        Expanded(child: _MessageBubble(message: message, isMine: false)),
+                        IconButton(
+                          tooltip: 'Signaler ce message',
+                          icon: const Icon(Icons.flag_outlined),
+                          onPressed: () => KotekaSafety.showReport(context,
+                            target: message.senderId, kind: 'message', messageId: message.id),
+                        ),
+                      ]);
                     },
                   );
                 },
@@ -413,3 +446,4 @@ class _MessageBubble extends StatelessWidget {
     );
   }
 }
+

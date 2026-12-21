@@ -1554,16 +1554,11 @@ Center(
         clipBehavior:
             Clip.antiAlias,
         child: InkWell(
-          onTap: () {
-            Navigator.of(context).push(
-              MaterialPageRoute(
-                builder: (context) =>
-                    PlaceScreen(
-                  annonce:
-                      annonceModel,
-                ),
-              ),
+          onTap: () async {
+            final blocked = await Navigator.of(context).push<bool>(
+              MaterialPageRoute(builder: (context) => PlaceScreen(annonce: annonceModel)),
             );
+            if (blocked == true && mounted) setState(() {});
           },
           child: Padding(
             padding:
@@ -1779,3 +1774,4 @@ Center(
     );
   }
 }
+
