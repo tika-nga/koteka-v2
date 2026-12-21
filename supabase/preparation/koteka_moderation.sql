@@ -158,7 +158,7 @@ CREATE TRIGGER koteka_report_alert AFTER INSERT ON public.koteka_reports
   FOR EACH ROW EXECUTE FUNCTION koteka_private.enqueue_report_alert();
 
 -- Only the service-role worker may lease or acknowledge email deliveries.
-CREATE FUNCTION public.koteka_claim_report_alerts()
+CREATE FUNCTION public.koteka_claim_report_alerts(p_limit integer DEFAULT 10)
 RETURNS TABLE(report_id uuid, recipient_slot smallint, lease_token uuid,
   target_kind text, reason text)
 LANGUAGE sql SECURITY INVOKER SET search_path = '' AS $$
@@ -168,7 +168,7 @@ LANGUAGE sql SECURITY INVOKER SET search_path = '' AS $$
     WHERE o.sent_at IS NULL AND o.attempts < 8 AND o.next_attempt_at <= now()
       AND (o.lease_until IS NULL OR o.lease_until < now())
     ORDER BY o.created_at, o.recipient_slot
-    LIMIT 10 FOR UPDATE SKIP LOCKED
+    LIMIT least(10, greatest(1, coalesce(p_limit, 10))) FOR UPDATE SKIP LOCKED
   ), claimed AS (
     UPDATE koteka_private.report_alert_outbox o
     SET lease_until = now() + interval '5 minutes',
@@ -182,8 +182,8 @@ LANGUAGE sql SECURITY INVOKER SET search_path = '' AS $$
 $$;
 GRANT USAGE ON SCHEMA koteka_private TO service_role;
 GRANT SELECT, UPDATE ON koteka_private.report_alert_outbox TO service_role;
-REVOKE ALL ON FUNCTION public.koteka_claim_report_alerts() FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.koteka_claim_report_alerts() TO service_role;
+REVOKE ALL ON FUNCTION public.koteka_claim_report_alerts(integer) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.koteka_claim_report_alerts(integer) TO service_role;
 
 CREATE FUNCTION public.koteka_finish_report_alert(p_report_id uuid, p_slot smallint,
   p_token uuid, p_success boolean, p_error text DEFAULT NULL)

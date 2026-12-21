@@ -10,6 +10,9 @@ Deno.serve(async (req) => {
   if (!workerSecret || req.headers.get("Authorization") !== `Bearer ${workerSecret}`) {
     return reply(401, { error: "Unauthorized" });
   }
+  if (Deno.env.get("KOTEKA_ALERT_PROVIDER") !== "resend") {
+    return reply(503, { error: "Alert provider inactive" });
+  }
   const url = Deno.env.get("SUPABASE_URL");
   const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const apiKey = Deno.env.get("RESEND_API_KEY");
