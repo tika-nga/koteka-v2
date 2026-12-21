@@ -157,15 +157,74 @@ jobs:
           )
           PY
 
+      - name: Vérifier la clé originale avant compilation
+        env:
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          expected='b472dfa7d5df93759ac053e36277500576e1457b8078515b8d9730a66bdd851d'
+          actual="$(keytool -exportcert -alias "$KEY_ALIAS" -keystore "$RUNNER_TEMP/koteka.jks" -storepass:env KEYSTORE_PASSWORD | sha256sum | cut -d ' ' -f1)"
+          printf 'Empreinte du certificat JKS : %s\n' "$actual"
+          if [ "$actual" != "$expected" ]; then
+            echo "ERREUR : le fichier de signature ne contient pas le certificat original."
+            exit 1
+          fi
+
       - name: Compiler APK
-        run: flutter build apk --release
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if flutter build apk --release 2>&1 | tee "$RUNNER_TEMP/koteka-build.log"; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ] || ! grep -Eqi '429|Too Many Requests|Gradle threw an error while downloading artifacts from the network' "$RUNNER_TEMP/koteka-build.log"; then
+              exit 1
+            fi
+            echo "Erreur temporaire de téléchargement ; nouvelle tentative après attente."
+            sleep "$((attempt * 60))"
+          done
 
       - name: Vérifier le certificat original
         run: |
-          set -eu
+          set -euo pipefail
+          apk="build/app/outputs/flutter-apk/app-release.apk"
           signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)"
-          "$signer" verify --print-certs build/app/outputs/flutter-apk/app-release.apk > "$RUNNER_TEMP/cert.txt"
-          grep -Fxi 'Signer #1 certificate SHA-256 digest: b472dfa7d5df93759ac053e36277500576e1457b8078515b8d9730a66bdd851d' "$RUNNER_TEMP/cert.txt"
+          jar="$(dirname "$signer")/lib/apksigner.jar"
+          test -f "$jar"
+          if ! "$signer" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/cert.txt" 2>&1; then
+            grep -Ei 'error|does not verify|warning' "$RUNNER_TEMP/cert.txt" || true
+            echo "ERREUR : la signature APK ne peut pas être vérifiée."
+            exit 1
+          fi
+          grep -Ei '^Signer .*certificate SHA-256 digest:' "$RUNNER_TEMP/cert.txt" || true
+          cat > "$RUNNER_TEMP/VerifyKotekaApk.java" <<'JAVA'
+          import com.android.apksig.ApkVerifier;
+          import java.io.File;
+          import java.security.MessageDigest;
+          import java.util.HexFormat;
+
+          class VerifyKotekaApk {
+            public static void main(String[] args) throws Exception {
+              var result = new ApkVerifier.Builder(new File(args[0])).build().verify();
+              if (!result.isVerified()) {
+                throw new IllegalStateException("Signature APK invalide");
+              }
+              var certs = result.getSignerCertificates();
+              if (certs.size() != 1) {
+                throw new IllegalStateException("Nombre de signataires inattendu : " + certs.size());
+              }
+              var digest = HexFormat.of().formatHex(
+                  MessageDigest.getInstance("SHA-256").digest(certs.get(0).getEncoded()));
+              System.out.println("Empreinte SHA-256 du certificat APK : " + digest);
+              if (!digest.equalsIgnoreCase(args[1])) {
+                throw new IllegalStateException("Certificat APK différent de la signature originale");
+              }
+              System.out.println("Signature originale Koteka validée.");
+            }
+          }
+          JAVA
+          java --class-path "$jar" "$RUNNER_TEMP/VerifyKotekaApk.java" "$apk" 'b472dfa7d5df93759ac053e36277500576e1457b8078515b8d9730a66bdd851d'
 
       - name: Vérifier l'identité et la version de l'APK
         run: |
@@ -194,7 +253,7 @@ jobs:
 
       - name: Nettoyer les fichiers sensibles
         if: always()
-        run: rm -f "$RUNNER_TEMP/koteka.jks" android/key.properties android/app/google-services.json .env map_key.env
+        run: rm -f "$RUNNER_TEMP/koteka.jks" "$RUNNER_TEMP/koteka-build.log" "$RUNNER_TEMP/cert.txt" "$RUNNER_TEMP/VerifyKotekaApk.java" android/key.properties android/app/google-services.json .env map_key.env
 
       - name: Sauvegarder APK Koteka
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
