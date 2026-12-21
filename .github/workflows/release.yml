@@ -11,7 +11,7 @@ jobs:
     if: github.ref == 'refs/heads/main'
     environment: production-signing
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 60
 
     steps:
       - name: Récupérer le projet
@@ -243,6 +243,118 @@ jobs:
           expected = f"package: name='com.mpitsol.randki' versionCode='{code}' versionName='{name}'"
           if not first_line.startswith(expected + " ") and first_line != expected:
               raise SystemExit("Identifiant ou version Android inattendu")
+          lines = (Path(os.environ["RUNNER_TEMP"]) / "koteka-badging.txt").read_text().splitlines()
+          if "targetSdkVersion:'36'" not in lines:
+              raise SystemExit("API cible Android 36 requise")
+          PY
+
+      - name: Compiler AAB Google Play
+        run: |
+          set -euo pipefail
+          for attempt in 1 2 3; do
+            if flutter build appbundle --release 2>&1 | tee "$RUNNER_TEMP/koteka-build-aab.log"; then
+              exit 0
+            fi
+            if [ "$attempt" -eq 3 ] || ! grep -Eqi '429|Too Many Requests|Gradle threw an error while downloading artifacts from the network' "$RUNNER_TEMP/koteka-build-aab.log"; then
+              exit 1
+            fi
+            echo "Erreur temporaire de téléchargement ; nouvelle tentative après attente."
+            sleep "$((attempt * 60))"
+          done
+
+      - name: Vérifier la signature du fichier AAB
+        run: |
+          set -euo pipefail
+          aab="build/app/outputs/bundle/release/app-release.aab"
+          test -f "$aab"
+          cat > "$RUNNER_TEMP/VerifyKotekaBundle.java" <<'JAVA'
+          import java.io.*;
+          import java.security.*;
+          import java.util.*;
+          import java.util.jar.*;
+
+          class VerifyKotekaBundle {
+            public static void main(String[] args) throws Exception {
+              int verified = 0;
+              var names = new HashSet<String>();
+              try (var jar = new JarFile(args[0], true)) {
+                if (jar.getJarEntry("BundleConfig.pb") == null ||
+                    jar.getJarEntry("base/manifest/AndroidManifest.xml") == null) {
+                  throw new IllegalStateException("Structure AAB incomplète");
+                }
+                var entries = jar.entries();
+                while (entries.hasMoreElements()) {
+                  var entry = entries.nextElement();
+                  if (!names.add(entry.getName())) {
+                    throw new IllegalStateException("Entrée AAB dupliquée");
+                  }
+                  if (entry.isDirectory()) continue;
+                  String name = entry.getName().toUpperCase(Locale.ROOT);
+                  if (name.equals("META-INF/MANIFEST.MF") ||
+                      name.matches("META-INF/[^/]+\\.(SF|RSA|DSA|EC)") ||
+                      name.matches("META-INF/SIG-[^/]+")) continue;
+                  try (var in = jar.getInputStream(entry)) {
+                    in.transferTo(OutputStream.nullOutputStream());
+                  }
+                  var signers = entry.getCodeSigners();
+                  if (signers == null || signers.length != 1) {
+                    throw new IllegalStateException("Entrée AAB non signée ou signataires multiples: " + entry.getName());
+                  }
+                  var cert = signers[0].getSignerCertPath().getCertificates().get(0);
+                  var digest = HexFormat.of().formatHex(
+                      MessageDigest.getInstance("SHA-256").digest(cert.getEncoded()));
+                  if (!digest.equalsIgnoreCase(args[1])) {
+                    throw new IllegalStateException("Certificat AAB différent de la signature originale");
+                  }
+                  verified++;
+                }
+              }
+              if (verified == 0) throw new IllegalStateException("Aucune entrée vérifiée");
+              System.out.println("Signature originale AAB validée : " + verified + " entrées.");
+            }
+          }
+          JAVA
+          java "$RUNNER_TEMP/VerifyKotekaBundle.java" "$aab" 'b472dfa7d5df93759ac053e36277500576e1457b8078515b8d9730a66bdd851d'
+
+      - name: Vérifier la compatibilité des bibliothèques natives 16 Ko
+        run: |
+          set -euo pipefail
+          apk="build/app/outputs/flutter-apk/app-release.apk"
+          aab="build/app/outputs/bundle/release/app-release.aab"
+          zipalign="$(find "$ANDROID_HOME/build-tools" -name zipalign -type f | sort -V | tail -1)"
+          "$zipalign" -c -P 16 4 "$apk"
+          python3 - "$apk" "$aab" <<'PY'
+          import re, struct, sys, zipfile
+
+          for path in sys.argv[1:]:
+              count = 0
+              arm64 = False
+              with zipfile.ZipFile(path) as archive:
+                  for name in archive.namelist():
+                      if not re.search(r"(?:^|/)lib/(arm64-v8a|x86_64)/[^/]+\.so$", name):
+                          continue
+                      count += 1
+                      arm64 |= "/arm64-v8a/" in name
+                      elf = archive.read(name)
+                      if elf[:5] != b"\x7fELF\x02" or elf[5] not in (1, 2):
+                          raise SystemExit(f"ELF 64 bits invalide : {name}")
+                      order = "<" if elf[5] == 1 else ">"
+                      offset = struct.unpack_from(order + "Q", elf, 32)[0]
+                      size, number = struct.unpack_from(order + "HH", elf, 54)
+                      loads = 0
+                      for i in range(number):
+                          p_type, _, p_offset, p_vaddr, _, _, _, align = struct.unpack_from(
+                              order + "II6Q", elf, offset + i * size)
+                          if p_type != 1:
+                              continue
+                          loads += 1
+                          if align < 16384 or (p_offset - p_vaddr) % 16384:
+                              raise SystemExit(f"Bibliothèque non compatible 16 Ko : {name}")
+                      if not loads:
+                          raise SystemExit(f"Aucun segment LOAD : {name}")
+              if not count or not arm64:
+                  raise SystemExit(f"Bibliothèques ARM64 absentes : {path}")
+              print(f"ELF 16 Ko : {count} bibliothèques vérifiées dans {path}.")
           PY
 
       - name: Préparer le paquet à distribuer
@@ -250,10 +362,13 @@ jobs:
           mkdir -p dist
           cp build/app/outputs/flutter-apk/app-release.apk dist/koteka-release.apk
           (cd dist && sha256sum koteka-release.apk > SHA256SUMS.txt)
+          mkdir -p dist-play
+          cp build/app/outputs/bundle/release/app-release.aab dist-play/koteka-play.aab
+          (cd dist-play && sha256sum koteka-play.aab > SHA256SUMS.txt)
 
       - name: Nettoyer les fichiers sensibles
         if: always()
-        run: rm -f "$RUNNER_TEMP/koteka.jks" "$RUNNER_TEMP/koteka-build.log" "$RUNNER_TEMP/cert.txt" "$RUNNER_TEMP/VerifyKotekaApk.java" android/key.properties android/app/google-services.json .env map_key.env
+        run: rm -f "$RUNNER_TEMP/koteka.jks" "$RUNNER_TEMP/koteka-build.log" "$RUNNER_TEMP/cert.txt" "$RUNNER_TEMP/VerifyKotekaApk.java" "$RUNNER_TEMP/VerifyKotekaBundle.java" "$RUNNER_TEMP/koteka-build-aab.log" android/key.properties android/app/google-services.json .env map_key.env
 
       - name: Sauvegarder APK Koteka
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -262,3 +377,11 @@ jobs:
           retention-days: 7
           name: koteka-release-apk
           path: dist/
+
+      - name: Sauvegarder AAB Google Play
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          if-no-files-found: error
+          retention-days: 7
+          name: koteka-play-aab
+          path: dist-play/
