@@ -6,6 +6,10 @@ ne doit pas être diffusée aux utilisateurs avant activation et tests du backen
 
 ## Alertes
 Chaque signalement valide crée deux tâches indépendantes, une par destinataire.
+Le destinataire principal (slot 1) reçoit une référence, le type et le motif.
+Le destinataire secondaire (slot 2) reçoit uniquement un rappel et la référence,
+sans type, motif, identité ni contenu privé. Le rappel ne suppose pas que
+l'envoi principal a déjà réussi.
 Une tâche reste enregistrée en cas d'échec, avec des tentatives espacées et
 un maximum de huit tentatives. Une tâche non livrée doit être revue par
 l'administrateur. Une acceptation par le prestataire ne garantit pas la
@@ -18,8 +22,12 @@ dans les secrets privés Supabase. Configurer également KOTEKA_ALERT_PROVIDER
 caractères). La fonction koteka-report-alert-pull utilise ce secret et ne
 renvoie que les données minimales d'une alerte. Utiliser uniquement le script
 privé de google-apps-script/ avec les mêmes paramètres dans ses propriétés
-et un déclencheur temporel de cinq minutes. Aucun secret service_role dans
-Apps Script. Vérifier la connexion, les requêtes non authentifiées, puis
+et un déclencheur temporel de cinq minutes. Créer et autoriser ce script et
+son déclencheur depuis le compte Google correspondant à l'adresse principale
+(slot 1). Le script vérifie le compte effectif auprès de la configuration
+privée Supabase avant de réclamer des tâches ; un compte différent ou une
+adresse indisponible bloque les envois. Il ne demande pas l'accès en lecture
+à Gmail. Aucun secret service_role dans Apps Script. Vérifier la connexion, les requêtes non authentifiées, puis
 l'envoi de test aux deux boîtes avec le consentement du propriétaire du compte.
 Ne pas créer de déploiement web public. Sur un compte Gmail grand public, le
 quota MailApp annoncé est de 100 destinataires par jour (50 signalements

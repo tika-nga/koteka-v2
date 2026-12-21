@@ -10,7 +10,7 @@ const jobs = [
   {report_id:'example-report',slot:2,token:'token-two',recipient:'second@example.test',kind:'annonce',reason:'Spam'}
 ];
 
-function harness({quota=100, failRecipient='', failAckSlot=0}={}) {
+function harness({quota=100, failRecipient='', failAckSlot=0, account='first@example.test'}={}) {
   const values = {
     KOTEKA_ALERT_PULL_URL:'https://test-project.supabase.co/functions/v1/koteka-report-alert-pull',
     KOTEKA_ALERT_PULL_SECRET:'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
@@ -23,6 +23,7 @@ function harness({quota=100, failRecipient='', failAckSlot=0}={}) {
     deleteProperty:k=>{delete values[k];}
   };
   const context = {
+    Session:{getEffectiveUser:()=>({getEmail:()=>account})},
     PropertiesService:{getScriptProperties:()=>props},
     LockService:{getScriptLock:()=>({tryLock:()=>true,releaseLock:()=>{}})},
     MailApp:{
@@ -37,7 +38,7 @@ function harness({quota=100, failRecipient='', failAckSlot=0}={}) {
       assert.equal(opts.followRedirects,false);
       assert.match(opts.headers.Authorization,/^Bearer /);
       let status=200, data={ok:true};
-      if(body.action==='health') data={ok:true,recipients:2};
+      if(body.action==='health') data={ok:true,recipients:2,sender:'first@example.test'};
       if(body.action==='claim') data={jobs:pending.slice(0,body.limit)};
       if(body.action==='finish'){
         if(body.slot===failAckSlot){status=503; failAckSlot=0;}
@@ -66,6 +67,10 @@ test('both recipients receive separate messages and acknowledgments',()=>{
   assert.deepEqual(h.sent.map(x=>x.to),jobs.map(x=>x.recipient));
   assert.equal(h.pending.length,0);
   assert.ok(h.sent.every(x=>x.body.includes('example-report')));
+  assert.match(h.sent[0].body,/Motif : Spam/);
+  assert.match(h.sent[0].body,/Type : annonce/);
+  assert.doesNotMatch(h.sent[1].body,/Spam|annonce|Motif :|Type :/);
+  assert.notEqual(h.sent[0].subject,h.sent[1].subject);
 });
 test('zero daily quota leaves the queue untouched',()=>{
   const h=harness({quota:0});
@@ -88,4 +93,15 @@ test('failed acknowledgment does not send the same message again',()=>{
   h.context.runKotekaAlerts();
   assert.equal(h.sent.length,2);
   assert.equal(h.pending.length,0);
+});
+
+test('wrong or unavailable Google identity blocks delivery before claiming',()=>{
+  for(const account of ['other@example.test','']){
+    const h=harness({account});
+    assert.throws(()=>h.context.checkKotekaConnection(),/compte principal/);
+    assert.throws(()=>h.context.runKotekaAlerts(),/compte principal/);
+    assert.equal(h.sent.length,0);
+    assert.ok(h.requests.every(x=>x.action==='health'));
+    assert.equal(h.pending.length,2);
+  }
 });

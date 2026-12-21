@@ -42,8 +42,8 @@ Deno.serve(async (req) => {
         body: JSON.stringify({
           from: sender,
           to: [to[job.recipient_slot - 1]],
-          subject: "Koteka — Nouveau signalement",
-          text: `Un signalement nécessite votre attention.\n\nRéférence : ${job.report_id}\nType : ${job.target_kind}\nMotif : ${job.reason}\n\nConsultez la table de modération Koteka dans votre espace administrateur sécurisé. Aucun message privé ni identité n’est reproduit dans cet e-mail.`,
+          subject: job.recipient_slot === 2 ? "Koteka — Alerte à traiter" : "Koteka — Nouveau signalement",
+          text: job.recipient_slot === 2 ? `Un signalement Koteka est à vérifier.\nConsultez votre boîte principale ou votre espace administrateur sécurisé.\nRéférence : ${job.report_id}` : `Un signalement nécessite votre attention.\n\nRéférence : ${job.report_id}\nType : ${job.target_kind}\nMotif : ${job.reason}\n\nConsultez la table de modération Koteka dans votre espace administrateur sécurisé. Aucun message privé ni identité n’est reproduit dans cet e-mail.`,
         }),
         signal: AbortSignal.timeout(8000),
       });

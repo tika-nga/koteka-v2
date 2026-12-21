@@ -27,7 +27,7 @@ function harness(provider='gmail'){
       if(name==='koteka_claim_report_alerts')return {data:[{
         report_id:id,recipient_slot:2,lease_token:token,target_kind:'message',reason:'Spam',
         details:'must not leave server',reporter_id:'private-user'
-      }],error:null};
+      },{report_id:id,recipient_slot:1,lease_token:token,target_kind:'message',reason:'Spam',details:'private'}],error:null};
       return {data:true,error:null};
     }})
   });
@@ -50,9 +50,18 @@ test('claim restricts limit and never returns report details or identities',asyn
   const body=await r.json();assert.equal(h.calls[0].params.p_limit,2);
   assert.equal(body.jobs[0].recipient,'second@example.test');
   assert.equal(body.jobs[0].details,undefined);assert.equal(body.jobs[0].reporter_id,undefined);
+  assert.equal(body.jobs[0].reason,undefined);assert.equal(body.jobs[0].kind,undefined);
+  assert.equal(body.jobs[1].recipient,'first@example.test');assert.equal(body.jobs[1].reason,'Spam');
+  assert.equal(body.jobs[1].kind,'message');assert.equal(body.jobs[1].details,undefined);
 });
 test('acknowledgment validates lease token and slot',async()=>{
   const h=harness();assert.equal((await h.call({action:'finish',report_id:id,slot:3,token,success:true})).status,400);
   const r=await h.call({action:'finish',report_id:id,slot:1,token,success:false});
   assert.equal(r.status,200);assert.equal(h.calls[0].params.p_error,'mail_send_failed');
+});
+
+test('authenticated health returns the expected sender without claiming',async()=>{
+  const h=harness();const r=await h.call({action:'health'});
+  assert.equal(r.status,200);assert.deepEqual(await r.json(),{ok:true,recipients:2,sender:'first@example.test'});
+  assert.equal(h.calls.length,0);
 });

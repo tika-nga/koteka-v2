@@ -25,10 +25,20 @@ function kotekaCall_(props, body) {
   return JSON.parse(response.getContentText());
 }
 
+function kotekaCheckSender_(props) {
+  const result = kotekaCall_(props, { action: 'health' });
+  if (result.ok !== true || result.recipients !== 2 || typeof result.sender !== 'string' || !result.sender) {
+    throw new Error('Configuration incomplète');
+  }
+  const account = Session.getEffectiveUser().getEmail();
+  if (!account || account.trim().toLowerCase() !== result.sender.trim().toLowerCase()) {
+    throw new Error('Le compte Google autorisé doit être le compte principal Koteka.');
+  }
+}
+
 function checkKotekaConnection() {
   const props = PropertiesService.getScriptProperties();
-  const result = kotekaCall_(props, { action: 'health' });
-  if (result.ok !== true || result.recipients !== 2) throw new Error('Configuration incomplète');
+  kotekaCheckSender_(props);
   console.info('Connexion Koteka valide. Aucun message envoyé.');
 }
 
@@ -50,10 +60,12 @@ function runKotekaAlerts() {
       console.info('Quota quotidien atteint ; tâches conservées.');
       return;
     }
+    kotekaCheckSender_(props);
     const result = kotekaCall_(props, { action: 'claim', limit: Math.min(remaining, 8) });
     if (!Array.isArray(result.jobs)) throw new Error('Réponse Koteka invalide');
     let accepted = 0, pending = 0;
     for (const job of result.jobs) {
+      if (![1, 2].includes(job.slot)) throw new Error('Destinataire Koteka invalide');
       const key = 'sent_' + job.report_id + '_' + job.slot;
       let sent = !!props.getProperty(key);
       if (!sent) {
@@ -61,8 +73,12 @@ function runKotekaAlerts() {
           MailApp.sendEmail({
             to: job.recipient,
             name: 'Koteka — Modération',
-            subject: 'Koteka — Nouveau signalement',
-            body: [
+            subject: job.slot === 2 ? 'Koteka — Alerte à traiter' : 'Koteka — Nouveau signalement',
+            body: job.slot === 2 ? [
+              'Un signalement Koteka est à vérifier.',
+              'Consultez votre boîte principale ou votre espace administrateur sécurisé.',
+              'Référence : ' + job.report_id
+            ].join('\n') : [
               'Un signalement nécessite votre attention.',
               '',
               'Référence : ' + job.report_id,

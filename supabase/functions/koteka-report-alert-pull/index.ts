@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
   try {
     const body = await req.json();
     if (!body || typeof body !== "object") return reply(400, { error: "Invalid request" });
-    if (body.action === "health") return reply(200, { ok: true, recipients: 2 });
+    if (body.action === "health") return reply(200, { ok: true, recipients: 2, sender: recipients[0] });
     const db = createClient(url, serviceKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
@@ -55,8 +55,7 @@ Deno.serve(async (req) => {
           slot: job.recipient_slot,
           token: job.lease_token,
           recipient: recipients[job.recipient_slot - 1],
-          kind: job.target_kind,
-          reason: job.reason,
+          ...(job.recipient_slot === 1 ? { kind: job.target_kind, reason: job.reason } : {}),
         })),
       });
     }
