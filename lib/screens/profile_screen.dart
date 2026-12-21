@@ -6,7 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_marketplace_template/core/user_result.dart';
 import 'package:flutter_marketplace_template/l10n/app_localizations.dart';
 import 'package:flutter_marketplace_template/services/auth_service.dart';
-import 'package:flutter_marketplace_template/services/delete_user_use_case_service.dart';
+import 'package:flutter_marketplace_template/services/koteka_safety.dart';
+import 'package:flutter_marketplace_template/screens/koteka_legal_screen.dart';
 import 'package:flutter_marketplace_template/services/notifications_service.dart';
 import 'package:flutter_marketplace_template/services/user_service.dart';
 import 'package:flutter_marketplace_template/view_models/profile_view_model.dart';
@@ -418,11 +419,21 @@ class ProfileScreen extends StatelessWidget {
   ) {
     return Column(
       children: [
+        ListTile(
+          leading: const Icon(Icons.person_off_outlined),
+          title: const Text('Utilisateurs bloqués'),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KotekaBlockedUsersScreen())),
+        ),
+        ListTile(
+          leading: const Icon(Icons.privacy_tip_outlined),
+          title: const Text('Règles et confidentialité'),
+          onTap: () => Navigator.of(context).push(MaterialPageRoute(builder: (_) => const KotekaLegalScreen())),
+        ),
         SizedBox(
           width: double.infinity,
           child: _BottomProfileButton(
             title:
-                'Supprimer le compte',
+                'Demander la suppression du compte',
             color:
                 const Color.fromRGBO(
               255,
@@ -431,11 +442,7 @@ class ProfileScreen extends StatelessWidget {
               1,
             ),
             onPressed: () async {
-              await context
-                  .read<
-                    IDeleteUserUseCaseService
-                  >()
-                  .softDeleteUserAccount();
+              await KotekaLegalScreen.submitDeletion(context);
             },
             icon:
                 Icons.delete_outlined,
@@ -621,7 +628,7 @@ class _BottomProfileButton
             'Confirmez-vous ?',
           ),
           content: const Text(
-            'Cette action supprimera votre compte.',
+            'Votre demande sera transmise à l’équipe Koteka. La suppression de votre compte et des données associées sera traitée après vérification.',
           ),
           actions: [
             TextButton(
@@ -1416,3 +1423,4 @@ class _ProfileEditDialogState
     );
   }
 }
+

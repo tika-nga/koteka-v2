@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - localisation-v1
+      - play-conformite
   workflow_dispatch:
 
 permissions:
@@ -110,3 +111,4 @@ jobs:
         with:
           name: koteka-debug-apk
           path: build/app/outputs/flutter-apk/app-debug.apk
+

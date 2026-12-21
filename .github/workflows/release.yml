@@ -171,11 +171,25 @@ jobs:
             exit 1
           fi
 
+      - name: Vérifier la configuration du contact
+        env:
+          KOTEKA_SUPPORT_EMAIL: ${{ secrets.KOTEKA_SUPPORT_EMAIL }}
+        run: |
+          python3 - <<'PY'
+          import os, re
+          email = os.environ.get('KOTEKA_SUPPORT_EMAIL', '')
+          if not re.fullmatch(r'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', email):
+              raise SystemExit('Adresse d’assistance absente ou invalide')
+          print('Configuration du contact validée.')
+          PY
+
       - name: Compiler APK
+        env:
+          KOTEKA_SUPPORT_EMAIL: ${{ secrets.KOTEKA_SUPPORT_EMAIL }}
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
-            if flutter build apk --release 2>&1 | tee "$RUNNER_TEMP/koteka-build.log"; then
+            if flutter build apk --release --dart-define=KOTEKA_SUPPORT_EMAIL="$KOTEKA_SUPPORT_EMAIL" 2>&1 | tee "$RUNNER_TEMP/koteka-build.log"; then
               exit 0
             fi
             if [ "$attempt" -eq 3 ] || ! grep -Eqi '429|Too Many Requests|Gradle threw an error while downloading artifacts from the network' "$RUNNER_TEMP/koteka-build.log"; then
@@ -249,10 +263,12 @@ jobs:
           PY
 
       - name: Compiler AAB Google Play
+        env:
+          KOTEKA_SUPPORT_EMAIL: ${{ secrets.KOTEKA_SUPPORT_EMAIL }}
         run: |
           set -euo pipefail
           for attempt in 1 2 3; do
-            if flutter build appbundle --release 2>&1 | tee "$RUNNER_TEMP/koteka-build-aab.log"; then
+            if flutter build appbundle --release --dart-define=KOTEKA_SUPPORT_EMAIL="$KOTEKA_SUPPORT_EMAIL" 2>&1 | tee "$RUNNER_TEMP/koteka-build-aab.log"; then
               exit 0
             fi
             if [ "$attempt" -eq 3 ] || ! grep -Eqi '429|Too Many Requests|Gradle threw an error while downloading artifacts from the network' "$RUNNER_TEMP/koteka-build-aab.log"; then
