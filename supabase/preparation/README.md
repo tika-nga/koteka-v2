@@ -79,3 +79,26 @@ vers l'annonce. Si la photo n'existe plus, une icône grise la remplace.
 Le test test_admin_archive_deletion.sql vérifie aussi le parcours de suppression
 administrateur (MFA, délai, confirmation et conservation des messages), dans
 une transaction annulée du projet isolé uniquement.
+
+
+## Photos des annonces (offre gratuite)
+Le client accepte 1 à 3 photos (première photo principale, retrait avant
+publication, galerie sur la vérification et le détail). La migration
+`annonces_free_photo_limit.sql` ajoute une colonne `photo_urls` ordonnée
+sans modifier les lignes existantes. La première URL est aussi enregistrée
+dans `imageUrl`, pour les versions antérieures de l'application.
+La contrainte SQL limite également les écritures directes, y compris via un
+ancien champ de photo. `test_annonce_free_photo_limit.sql` exerce cette
+contrainte avec des comptes fictifs, sans persistance des fixtures.
+Appliquer la migration en production avant de distribuer le nouveau client.
+Les anciens clients restent compatibles en lecture et en création, mais
+n'affichent que la photo principale et ne nettoient pas les photos secondaires
+si une annonce est supprimée depuis une ancienne version. Prévoir un nettoyage
+serveur des fichiers orphelins; ne jamais supprimer des fichiers référencés.
+Aucune augmentation payante n'est activée : au lancement tous les comptes
+ont trois photos au maximum. Pour une offre future, définir le tarif, le
+plafond et la durée, enregistrer les droits de compte côté serveur (pas dans
+un profil modifiable par l'utilisateur), remplacer la contrainte fixe par un
+contrôle de ces droits sur chaque publication et adapter le client. Ne pas
+facturer avant validation du mécanisme de paiement et de la politique de
+distribution.
