@@ -23,9 +23,9 @@ begin
     (ad_exp,'Kinshasa','Fixture expiration',s,'Autres',true,null,array[img],img),
     (ad_report,'Kinshasa','Fixture report',s,'Matériel chantier',true,null,'{}',null),
     (ad_long,'Kinshasa','Fixture long',s,'Prestations de services',true,null,'{}',null);
-  if not exists(select 1 from public.annonces where id=ad6 and expires_at=(created_at at time zone 'UTC'+interval '6 months') at time zone 'UTC') or
-     not exists(select 1 from public.annonces where id=ad7 and expires_at=(created_at at time zone 'UTC'+interval '7 months') at time zone 'UTC') or
-     not exists(select 1 from public.annonces where id=ad8 and expires_at=(created_at at time zone 'UTC'+interval '8 months') at time zone 'UTC') then
+  if not exists(select 1 from public.annonces where id=ad6 and expires_at=((created_at at time zone 'UTC')+interval '6 months') at time zone 'UTC') or
+     not exists(select 1 from public.annonces where id=ad7 and expires_at=((created_at at time zone 'UTC')+interval '7 months') at time zone 'UTC') or
+     not exists(select 1 from public.annonces where id=ad8 and expires_at=((created_at at time zone 'UTC')+interval '8 months') at time zone 'UTC') then
     raise exception 'Wrong category durations or client override';
   end if;
   update public.annonces set expires_at=now()+interval '6 days' where id=ad8;
@@ -82,7 +82,7 @@ begin
   end;
   perform public.renew_annonce(ad8);
   if not exists(select 1 from public.annonces where id=ad8 and
-     expires_at=(expiry_before at time zone 'UTC'+interval '8 months') at time zone 'UTC' and renewal_count=1) then
+     expires_at=((expiry_before at time zone 'UTC')+interval '8 months') at time zone 'UTC' and renewal_count=1) then
     raise exception 'Renewal lost remaining days';
   end if;
   begin
