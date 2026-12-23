@@ -291,7 +291,7 @@ Future<FetchResponse<Message>> sendMessage({
 
     final access = ConversationAccess.fromRow(conversation, currentUserId);
     if (access == ConversationAccess.closed) {
-      return FetchOneFailure('Compte supprimé : conversation en lecture seule.');
+      return FetchOneFailure('Compte désactivé : conversation en lecture seule.');
     }
     if (access != ConversationAccess.open) {
       return FetchOneFailure(

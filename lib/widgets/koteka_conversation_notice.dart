@@ -9,7 +9,7 @@ class KotekaConversationNotice extends StatelessWidget {
   Widget build(BuildContext context) {
     final closed = access == ConversationAccess.closed;
     final text = closed
-        ? 'Compte supprimé. Vous pouvez consulter les messages précédents, mais vous ne pouvez plus envoyer de message.'
+        ? 'Compte désactivé. Vous pouvez consulter les messages précédents, mais vous ne pouvez plus envoyer de message.'
         : access == ConversationAccess.checking
             ? 'Vérification de la conversation…'
             : 'Conversation indisponible. Envoi désactivé jusqu’à vérification.';

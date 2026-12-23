@@ -181,7 +181,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       backgroundColor: const Color(0xFFF5F5F7),
 
       appBar: AppBar(
-        title: Text(_access == ConversationAccess.closed ? 'Compte supprimé' : 'Conversation'),
+        title: Text(_access == ConversationAccess.closed ? 'Compte désactivé' : 'Conversation'),
         actions: [
           if (_access == ConversationAccess.open) PopupMenuButton<String>(
             tooltip: 'Signalement et sécurité',

@@ -73,3 +73,9 @@ transaction annulée ; ne pas l'exécuter sur la production.
 La conservation des messages partagés et le traitement des informations
 personnelles éventuellement contenues dans leur texte doivent être définis
 dans la politique de confidentialité avant la sortie publique.
+
+La vignette d'une conversation avec compte désactivé est grisée, sans lien
+vers l'annonce. Si la photo n'existe plus, une icône grise la remplace.
+Le test test_admin_archive_deletion.sql vérifie aussi le parcours de suppression
+administrateur (MFA, délai, confirmation et conservation des messages), dans
+une transaction annulée du projet isolé uniquement.
