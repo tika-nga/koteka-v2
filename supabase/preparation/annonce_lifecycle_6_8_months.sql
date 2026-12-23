@@ -8,7 +8,7 @@ create table koteka_moderation.annonce_lifetime_rules (
 );
 alter table koteka_moderation.annonce_lifetime_rules enable row level security;
 revoke all on koteka_moderation.annonce_lifetime_rules from public,anon,authenticated;
--- Répartition proposée, à confirmer avant mise en production.
+-- Répartition validée par le propriétaire de Koteka.
 insert into koteka_moderation.annonce_lifetime_rules(family,months) values
  ('Électronique',6),('Autres',6),('Instruments',7),('Électroménager',7),
  ('Maison / Ndaku',7),('Véhicules',8),('Matériel chantier',8),('Prestations de services',8);
