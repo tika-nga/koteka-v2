@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../models/conversation_access.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// User-facing safety actions. Authorization and private moderation records
@@ -72,6 +73,20 @@ class KotekaSafety {
         .eq('blocker_id', uid).eq('blocked_id', target);
   }
 
+  static Future<ConversationAccess> conversationAccess(String chatId) async {
+    try {
+      final uid = _db.auth.currentUser?.id;
+      if (uid == null) return ConversationAccess.unavailable;
+      final row = await _db.from('conversations')
+          .select('buyer_id,seller_id').eq('id', chatId).maybeSingle()
+          .timeout(const Duration(seconds: 5));
+      return ConversationAccess.fromRow(row, uid);
+    } catch (_) {
+      // Never enable the composer when the server could not be reached.
+      return ConversationAccess.unavailable;
+    }
+  }
+
   static Future<Map<String, String>?> conversationParticipant(String chatId) async {
     final uid = _db.auth.currentUser?.id;
     if (uid == null) return null;
@@ -83,8 +98,9 @@ class KotekaSafety {
     final other = buyer == uid ? seller : (seller == uid ? buyer : null);
     if (other == null || other == uid) return null;
     String label = 'Contact Koteka';
-    final ad = await _db.from('annonces').select('title')
-        .eq('id', row['annonce_id']).maybeSingle();
+    final adId = row['annonce_id'];
+    final ad = adId == null ? null : await _db.from('annonces').select('title')
+        .eq('id', adId).maybeSingle();
     final title = ad?['title'];
     if (title is String && title.trim().isNotEmpty) {
       label = 'Contact : $title';

@@ -9,6 +9,8 @@ import 'package:flutter_marketplace_template/view_models/navigation_view_model.d
 import 'package:latlong2/latlong.dart';
 import 'location_picker_screen.dart';
 import '../services/geocoding_service.dart';
+import '../models/annonce_photos.dart';
+import '../widgets/koteka_photo_gallery.dart';
 
 class PostAdScreen extends StatefulWidget {
   const PostAdScreen({super.key});
@@ -2071,10 +2073,14 @@ class _AddPhotoScreenState extends State<AddPhotoScreen> {
   LatLng? _selectedLocation;
   final ImagePicker _picker = ImagePicker();
 
-  XFile? _image;
+  final List<XFile> _images = [];
+  bool _isPicking = false;
 
   Future<void> _chooseImage() async {
-    final source = await showModalBottomSheet<ImageSource>(
+    if (_isPicking || !canAddAnnoncePhoto(_images.length)) return;
+    setState(() => _isPicking = true);
+    try {
+      final source = await showModalBottomSheet<ImageSource>(
       context: context,
       builder: (context) {
         return SafeArea(
@@ -2097,14 +2103,19 @@ class _AddPhotoScreenState extends State<AddPhotoScreen> {
       },
     );
 
-    if (source == null) return;
-
-    final image = await _picker.pickImage(source: source, imageQuality: 85);
-
-    if (image != null && mounted) {
-      setState(() {
-        _image = image;
-      });
+      if (source == null || !mounted) return;
+      final image = await _picker.pickImage(source: source, imageQuality: 85);
+      if (image != null && mounted && canAddAnnoncePhoto(_images.length)) {
+        setState(() => _images.add(image));
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Impossible de sélectionner cette photo.')),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isPicking = false);
     }
   }
 
@@ -2125,7 +2136,7 @@ class _AddPhotoScreenState extends State<AddPhotoScreen> {
   }
 
   void _continueToReview() {
-    if (_image == null) return;
+    if (_isPicking || !validAnnoncePhotoCount(_images.length)) return;
 
     Navigator.push(
       context,
@@ -2139,7 +2150,7 @@ class _AddPhotoScreenState extends State<AddPhotoScreen> {
               neighborhood: widget.neighborhood,
               address: widget.address,
               description: widget.description,
-              imagePath: _image!.path,
+              imagePaths: List.unmodifiable(_images.map((image) => image.path)),
               family: widget.family,
               category: widget.category,
               brand: widget.brand,
@@ -2168,41 +2179,68 @@ class _AddPhotoScreenState extends State<AddPhotoScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(title: const Text('Ajouter une photo')),
+      appBar: AppBar(title: const Text('Ajouter des photos')),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(20),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (_image != null)
+            Text(
+              '${_images.length}/$freeAnnoncePhotoLimit photos gratuites',
+              style: Theme.of(context).textTheme.titleMedium,
+            ),
+            const SizedBox(height: 12),
+            if (_images.isEmpty)
               Container(
-                height: 300,
-                decoration: BoxDecoration(
-                  color: Colors.black,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.file(File(_image!.path), fit: BoxFit.contain),
-                ),
-              )
-            else
-              Container(
-                height: 220,
+                height: 180,
                 decoration: BoxDecoration(
                   color: Colors.grey.shade200,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(Icons.add_photo_alternate_outlined, size: 60),
+              )
+            else
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [
+                  for (var index = 0; index < _images.length; index++)
+                    SizedBox(
+                      width: 100,
+                      child: Column(
+                        children: [
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(8),
+                            child: Image.file(
+                              File(_images[index].path),
+                              width: 100,
+                              height: 100,
+                              fit: BoxFit.cover,
+                            ),
+                          ),
+                          if (index == 0) const Text('Principale'),
+                          IconButton(
+                            tooltip: 'Retirer la photo ${index + 1}',
+                            onPressed: _isPicking
+                                ? null
+                                : () => setState(() => _images.removeAt(index)),
+                            icon: const Icon(Icons.delete_outline),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
               ),
-
-            const SizedBox(height: 20),
-
+            const SizedBox(height: 12),
             OutlinedButton.icon(
-              onPressed: _chooseImage,
+              onPressed: _isPicking || !canAddAnnoncePhoto(_images.length)
+                  ? null
+                  : _chooseImage,
               icon: const Icon(Icons.add_photo_alternate_outlined),
               label: Text(
-                _image == null ? 'Ajouter une photo' : 'Changer la photo',
+                canAddAnnoncePhoto(_images.length)
+                    ? 'Ajouter une photo'
+                    : 'Limite gratuite atteinte',
               ),
             ),
 
@@ -2233,7 +2271,8 @@ class _AddPhotoScreenState extends State<AddPhotoScreen> {
             const SizedBox(height: 24),
 
             FilledButton(
-              onPressed: _image == null ? null : _continueToReview,
+              onPressed: _isPicking || !validAnnoncePhotoCount(_images.length)
+                   ? null : _continueToReview,
               child: const Text('Continuer'),
             ),
           ],
@@ -2256,7 +2295,7 @@ class ReviewAdScreen extends StatefulWidget {
   final String neighborhood;
   final String address;
   final String description;
-  final String imagePath;
+  final List<String> imagePaths;
   final String family;
   final String category;
 
@@ -2288,7 +2327,7 @@ class ReviewAdScreen extends StatefulWidget {
     this.neighborhood = '',
     this.address = '',
     required this.description,
-    required this.imagePath,
+    required this.imagePaths,
     required this.family,
     required this.category,
     required this.brand,
@@ -2328,28 +2367,38 @@ class _ReviewAdScreenState extends State<ReviewAdScreen> {
 
   Future<void> _publishAd() async {
     if (_isPublishing) return;
+    if (!validAnnoncePhotoCount(widget.imagePaths.length)) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Choisissez entre 1 et 3 photos.')),
+      );
+      return;
+    }
 
+    final supabase = Supabase.instance.client;
+    final uploadedPaths = <String>[];
+    bool insertAttempted = false;
     setState(() {
       _isPublishing = true;
     });
 
     try {
-      final supabase = Supabase.instance.client;
-
       final user = supabase.auth.currentUser;
 
       if (user == null) {
         throw Exception('Vous devez être connecté pour publier.');
       }
 
-      final imageFile = File(widget.imagePath);
-
-      final fileName =
-          '${user.id}/${DateTime.now().millisecondsSinceEpoch}.jpg';
-
-      await supabase.storage.from('annonces').upload(fileName, imageFile);
-
-      final imageUrl = supabase.storage.from('annonces').getPublicUrl(fileName);
+      final photoUrls = <String>[];
+      final batch = DateTime.now().microsecondsSinceEpoch;
+      for (var index = 0; index < widget.imagePaths.length; index++) {
+        final fileName = '${user.id}/${batch}_$index.jpg';
+        await supabase.storage.from('annonces').upload(
+          fileName,
+          File(widget.imagePaths[index]),
+        );
+        uploadedPaths.add(fileName);
+        photoUrls.add(supabase.storage.from('annonces').getPublicUrl(fileName));
+      }
 
       // La position choisie sur la carte reste prioritaire.
       final geocoded =
@@ -2387,7 +2436,8 @@ class _ReviewAdScreenState extends State<ReviewAdScreen> {
         'latitude': latitude,
         'longitude': longitude,
         'location_precision': locationPrecision,
-        'imageUrl': imageUrl,
+        'imageUrl': photoUrls.first,
+        'photo_urls': photoUrls,
         'created_at': DateTime.now().toIso8601String(),
         'brand': widget.brand.isEmpty ? null : widget.brand,
         'model': widget.model.isEmpty ? null : widget.model,
@@ -2418,6 +2468,7 @@ class _ReviewAdScreenState extends State<ReviewAdScreen> {
         data['model'] = widget.gameName;
       }
 
+      insertAttempted = true;
       await supabase.from('annonces').insert(data);
 
       if (!mounted) return;
@@ -2441,10 +2492,24 @@ class _ReviewAdScreenState extends State<ReviewAdScreen> {
       // sur l'annonce qui vient d'être publiée.
       Navigator.of(context).popUntil((route) => route.isFirst);
     } catch (e) {
+      // Only remove uploads when the insert was never attempted or the server
+      // definitively rejected it. A lost response could hide a successful insert.
+      if ((!insertAttempted || e is PostgrestException) &&
+          uploadedPaths.isNotEmpty) {
+        try {
+          await supabase.storage.from('annonces').remove(uploadedPaths);
+        } catch (_) {
+          debugPrint('Nettoyage des photos non publiées incomplet.');
+        }
+      }
       if (!mounted) return;
-
+      final limitRejected = e is PostgrestException &&
+          e.code == '23514' &&
+          e.message.contains('annonces_free_photo_limit');
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Erreur lors de la publication : $e')),
+        SnackBar(content: Text(limitRejected
+            ? 'Trois photos gratuites maximum par annonce.'
+            : 'Publication impossible. Vérifiez vos annonces avant de réessayer.')),
       );
     } finally {
       if (mounted) {
@@ -2475,15 +2540,12 @@ class _ReviewAdScreenState extends State<ReviewAdScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Container(
-              height: 300,
-              decoration: BoxDecoration(
-                color: Colors.black,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.file(File(widget.imagePath), fit: BoxFit.contain),
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: KotekaPhotoGallery(
+                sources: widget.imagePaths,
+                local: true,
+                height: 300,
               ),
             ),
 

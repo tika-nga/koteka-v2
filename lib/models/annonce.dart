@@ -1,3 +1,5 @@
+import 'annonce_photos.dart';
+
 class Annonce {
   final int id;
   final String title;
@@ -8,6 +10,12 @@ class Annonce {
   final String family;
   final String category;
   final String imageUrl;
+  final List<String> photoUrls;
+
+  List<String> get photos => List.unmodifiable({
+    if (imageUrl.trim().isNotEmpty) imageUrl.trim(),
+    ...photoUrls.where((url) => url.trim().isNotEmpty),
+  });
 
   final double? latitude;
   final double? longitude;
@@ -54,6 +62,7 @@ class Annonce {
     required this.family,
     required this.category,
     required this.imageUrl,
+    this.photoUrls = const [],
     this.latitude,
     this.longitude,
     this.createdAt,
@@ -118,6 +127,7 @@ class Annonce {
   factory Annonce.fromJson(
     Map<String, dynamic> json,
   ) {
+    final photos = readAnnoncePhotos(json);
     return Annonce(
       id: _readInt(json['id']),
       title:
@@ -143,10 +153,8 @@ class Annonce {
           json['category']
                   ?.toString() ??
               '',
-      imageUrl:
-          json['imageUrl']
-                  ?.toString() ??
-              '',
+      imageUrl: photos.isEmpty ? '' : photos.first,
+      photoUrls: photos,
       latitude:
           _readNullableDouble(
         json['latitude'],

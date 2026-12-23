@@ -3,6 +3,7 @@ import 'package:provider/provider.dart';
 
 import 'package:flutter_marketplace_template/adapters/app_bar.dart';
 import 'package:flutter_marketplace_template/models/chat.dart';
+import '../widgets/koteka_conversation_thumbnail.dart';
 import 'package:flutter_marketplace_template/screens/chat_screen.dart';
 import 'package:flutter_marketplace_template/view_models/chats_list_view_model.dart';
 
@@ -221,28 +222,10 @@ class _ChatsListScreenState
                     ),
                     child: Row(
                       children: [
-                        ClipRRect(
-  borderRadius: BorderRadius.circular(12),
-  child:
-      chat.annonceImageUrl != null &&
-              chat.annonceImageUrl!
-                  .trim()
-                  .isNotEmpty
-          ? Image.network(
-              chat.annonceImageUrl!,
-              width: 52,
-              height: 52,
-              fit: BoxFit.cover,
-              errorBuilder: (
-                context,
-                error,
-                stackTrace,
-              ) {
-                return _chatPlaceholder();
-              },
-            )
-          : _chatPlaceholder(),
-),
+                        KotekaConversationThumbnail(
+                          imageUrl: chat.annonceImageUrl,
+                          disabled: chat.isReadOnly,
+                        ),
 
                         const SizedBox(
                           width: 12,
@@ -255,7 +238,9 @@ class _ChatsListScreenState
                                     .start,
                             children: [
                               Text(
-                                chat.annonceTitle
+                                chat.isReadOnly
+    ? 'Compte désactivé'
+    : chat.annonceTitle
             ?.trim()
             .isNotEmpty ==
         true
@@ -290,7 +275,12 @@ class _ChatsListScreenState
                                 height: 5,
                               ),
 
-                              if (isUnread)
+                              if (chat.isReadOnly)
+                                const Text(
+                                  'Conversation en lecture seule',
+                                  style: TextStyle(fontSize: 14, color: Colors.grey),
+                                )
+                              else if (isUnread)
                                 const Text(
                                   'Non lu',
                                   style:
@@ -389,27 +379,6 @@ class _ChatsListScreenState
     );
   }
 
-  Widget _chatPlaceholder() {
-  return Container(
-    width: 52,
-    height: 52,
-    color: const Color.fromRGBO(
-      16,
-      20,
-      94,
-      0.08,
-    ),
-    child: const Icon(
-      Icons.chat_bubble_outline,
-      color: Color.fromRGBO(
-        16,
-        20,
-        94,
-        1,
-      ),
-    ),
-  );
-  }
   String _formatDate(DateTime date) {
     final now = DateTime.now();
 

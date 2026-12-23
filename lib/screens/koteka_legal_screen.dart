@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../services/koteka_safety.dart';
 import '../widgets/koteka_support_contact.dart';
+import '../widgets/koteka_privacy_link.dart';
 
 const _rules = [
   'Koteka met en relation des personnes souhaitant acheter, vendre ou proposer des prestations. Les annonces doivent être sincères, légales et respecter les autres utilisateurs.',
@@ -32,6 +33,7 @@ class KotekaLegalScreen extends StatelessWidget {
       const Text('Conditions d’utilisation', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 20)),
       const SizedBox(height: 12),
       for (final section in _rules) Padding(padding: const EdgeInsets.only(bottom: 16), child: Text(section)),
+      const KotekaPrivacyLink(),
       const KotekaSupportContact(),
     ]),
   );
@@ -104,6 +106,7 @@ class _KotekaTermsGateState extends State<KotekaTermsGate> {
             const Text('Avant de continuer, lisez les règles de Koteka.', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600)),
             const SizedBox(height: 16),
             for (final section in _rules) Padding(padding: const EdgeInsets.only(bottom: 16), child: Text(section)),
+            const KotekaPrivacyLink(),
             const KotekaSupportContact(),
             CheckboxListTile(
               value: _checked, onChanged: _busy ? null : (value) => setState(() => _checked = value ?? false),

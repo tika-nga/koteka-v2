@@ -1,4 +1,7 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import '../models/conversation_access.dart';
+import '../widgets/koteka_conversation_notice.dart';
 import 'package:provider/provider.dart';
 
 import 'package:flutter_marketplace_template/services/koteka_safety.dart';
@@ -25,11 +28,42 @@ class ChatScreen extends StatefulWidget {
   State<ChatScreen> createState() => _ChatScreenState();
 }
 
-class _ChatScreenState extends State<ChatScreen> {
+class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   final TextEditingController _messageController =
       TextEditingController();
 
   late ChatViewModel _chatVM;
+  late Stream<List<Message>> _messageUpdates;
+  ConversationAccess _access = ConversationAccess.checking;
+  Timer? _accessTimer;
+  bool _refreshingAccess = false;
+  bool _checkingSend = false;
+
+  Future<void> _refreshAccess() async {
+    if (_refreshingAccess || !mounted || _access == ConversationAccess.closed) return;
+    _refreshingAccess = true;
+    final access = await KotekaSafety.conversationAccess(widget.chatId);
+    _refreshingAccess = false;
+    if (!mounted || _access == ConversationAccess.closed) return;
+    if (access != _access) {
+      setState(() {
+        _access = access;
+        if (access == ConversationAccess.closed) {
+          _messageUpdates = _chatVM.subscribeChatUpdates();
+          _messageController.clear();
+        }
+      });
+    }
+    if (access == ConversationAccess.closed) _accessTimer?.cancel();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && _access != ConversationAccess.closed) {
+      setState(() => _access = ConversationAccess.checking);
+      unawaited(_refreshAccess());
+    }
+  }
 
   @override
   void initState() {
@@ -40,14 +74,19 @@ class _ChatScreenState extends State<ChatScreen> {
     _chatVM.setChatId(widget.chatId);
     _chatVM.setChatDeletedAt(widget.chatDeletedAt);
 
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _chatVM.enterChat(widget.chatId);
+    _messageUpdates = _chatVM.subscribeChatUpdates();
+    WidgetsBinding.instance.addObserver(this);
+    unawaited(_refreshAccess());
+    _accessTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      unawaited(_refreshAccess());
     });
   }
 
   @override
   void dispose() {
-    _markLastMessageAsRead();
+    WidgetsBinding.instance.removeObserver(this);
+    _accessTimer?.cancel();
+    if (_access == ConversationAccess.open) unawaited(_markLastMessageAsRead());
     _chatVM.exitChat();
     _messageController.dispose();
 
@@ -81,15 +120,38 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Future<void> _sendMessage() async {
+    if (_access != ConversationAccess.open || _checkingSend || _chatVM.isSending) return;
     final text = _messageController.text.trim();
-
     if (text.isEmpty) return;
-
-    _messageController.clear();
-
-    await _chatVM.sendMessage(
-      text: text,
-    );
+    setState(() => _checkingSend = true);
+    try {
+      // Recheck immediately, even when the most recent periodic check was open.
+      final access = await KotekaSafety.conversationAccess(widget.chatId);
+      if (!mounted) return;
+      if (_access == ConversationAccess.closed || access != ConversationAccess.open) {
+        if (_access != ConversationAccess.closed) {
+          setState(() {
+            _access = access;
+            if (access == ConversationAccess.closed) {
+              _messageUpdates = _chatVM.subscribeChatUpdates();
+              _messageController.clear();
+            }
+          });
+        }
+        if (_access == ConversationAccess.closed) _accessTimer?.cancel();
+        return;
+      }
+      await _chatVM.sendMessage(text: text);
+      if (!mounted) return;
+      if (_chatVM.error == null) {
+        if (_messageController.text.trim() == text) _messageController.clear();
+        setState(() => _messageUpdates = _chatVM.subscribeChatUpdates());
+      } else {
+        unawaited(_refreshAccess());
+      }
+    } finally {
+      if (mounted) setState(() => _checkingSend = false);
+    }
   }
 
   Future<void> _safetyAction(String choice) async {
@@ -119,9 +181,9 @@ class _ChatScreenState extends State<ChatScreen> {
       backgroundColor: const Color(0xFFF5F5F7),
 
       appBar: AppBar(
-        title: const Text('Conversation'),
+        title: Text(_access == ConversationAccess.closed ? 'Compte désactivé' : 'Conversation'),
         actions: [
-          PopupMenuButton<String>(
+          if (_access == ConversationAccess.open) PopupMenuButton<String>(
             tooltip: 'Signalement et sécurité',
             onSelected: _safetyAction,
             itemBuilder: (_) => const [
@@ -137,7 +199,7 @@ class _ChatScreenState extends State<ChatScreen> {
           children: [
             Expanded(
               child: StreamBuilder<List<Message>>(
-                stream: chatVM.subscribeChatUpdates(),
+                stream: _messageUpdates,
                 builder: (context, snapshot) {
                   if (snapshot.hasError) {
                     return Center(
@@ -163,12 +225,13 @@ class _ChatScreenState extends State<ChatScreen> {
                   chatVM.setMessages(messages);
 
                   if (messages.isEmpty) {
-                    return const Center(
+                    return Center(
                       child: Padding(
-                        padding: EdgeInsets.all(24),
+                        padding: const EdgeInsets.all(24),
                         child: Text(
-                          'Aucun message pour le moment.\n'
-                          'Envoyez le premier message.',
+                          _access == ConversationAccess.open
+                            ? 'Aucun message pour le moment.\nEnvoyez le premier message.'
+                            : 'Aucun message dans cette conversation.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
                             fontSize: 16,
@@ -202,7 +265,10 @@ class _ChatScreenState extends State<ChatScreen> {
                           message.senderId ==
                               chatVM.userId;
 
-                      if (isMine) return _MessageBubble(message: message, isMine: true);
+                      if (isMine || message.senderId.isEmpty ||
+                          _access == ConversationAccess.closed) {
+                        return _MessageBubble(message: message, isMine: isMine);
+                      }
                       return Row(children: [
                         Expanded(child: _MessageBubble(message: message, isMine: false)),
                         IconButton(
@@ -234,6 +300,9 @@ class _ChatScreenState extends State<ChatScreen> {
                 ),
               ),
 
+            if (_access != ConversationAccess.open)
+              KotekaConversationNotice(access: _access)
+            else
             Container(
               padding: const EdgeInsets.fromLTRB(
                 12,
@@ -255,6 +324,7 @@ class _ChatScreenState extends State<ChatScreen> {
                   Expanded(
                     child: TextField(
                       controller: _messageController,
+                      enabled: !_checkingSend && !chatVM.isSending,
                       minLines: 1,
                       maxLines: 5,
                       textCapitalization:
@@ -289,7 +359,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
                   IconButton.filled(
                     onPressed:
-                        chatVM.isSending
+                        chatVM.isSending || _checkingSend
                             ? null
                             : _sendMessage,
                     style: IconButton.styleFrom(

@@ -1,3 +1,4 @@
+import '../widgets/koteka_photo_gallery.dart';
 import 'package:flutter_marketplace_template/services/koteka_safety.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -410,26 +411,15 @@ class _PlaceScreenState extends State<PlaceScreen> {
           crossAxisAlignment:
               CrossAxisAlignment.start,
           children: [
-            Container(
-              width: double.infinity,
-              height: 260,
-              color: Colors.black,
-              child: annonce.imageUrl.isNotEmpty
-                  ? Image.network(
-                      annonce.imageUrl,
-                      width: double.infinity,
-                      height: double.infinity,
-                      fit: BoxFit.contain,
-                      errorBuilder: (
-                        context,
-                        error,
-                        stackTrace,
-                      ) {
-                        return _imagePlaceholder();
-                      },
-                    )
-                  : _imagePlaceholder(),
-            ),
+            if (annonce.photos.isEmpty)
+              Container(
+                height: 260,
+                width: double.infinity,
+                color: Colors.black,
+                child: _imagePlaceholder(),
+              )
+            else
+              KotekaPhotoGallery(sources: annonce.photos),
 
             Padding(
               padding: const EdgeInsets.all(16),

@@ -57,3 +57,58 @@ via leur accès administrateur. Les utilisateurs ne peuvent ni lire les
 signalements ni modifier leur état. Les demandes de suppression sont
 enregistrées, pas exécutées automatiquement: une procédure opérationnelle
 de vérification et de suppression des données et fichiers reste obligatoire.
+
+### Historique après suppression d'un compte
+La migration de préparation preserve_conversations_on_account_deletion.sql
+détache les références d'identité du compte supprimé (y compris les auteurs
+de ses anciens messages), conserve leur texte pour l'autre participant, et
+interdit les nouveaux envois côté base. Les conversations restent visibles
+uniquement au participant encore actif. Le client compatible remplace le
+champ de saisie par une notice de lecture seule. La suppression d'une annonce
+ne supprime plus l'historique. Cette préparation ne lève pas les garde-fous
+administratifs pour les autres données (fichiers, signalements, annonces,
+relations, etc.). Tester uniquement dans un projet isolé avant déploiement.
+Le script test_preserve_conversations.sql crée des données fictives dans une
+transaction annulée ; ne pas l'exécuter sur la production.
+La conservation des messages partagés et le traitement des informations
+personnelles éventuellement contenues dans leur texte doivent être définis
+dans la politique de confidentialité avant la sortie publique.
+
+La vignette d'une conversation avec compte désactivé est grisée, sans lien
+vers l'annonce. Si la photo n'existe plus, une icône grise la remplace.
+Le test test_admin_archive_deletion.sql vérifie aussi le parcours de suppression
+administrateur (MFA, délai, confirmation et conservation des messages), dans
+une transaction annulée du projet isolé uniquement.
+
+
+## Photos des annonces (offre gratuite)
+Le client accepte 1 à 3 photos (première photo principale, retrait avant
+publication, galerie sur la vérification et le détail). La migration
+`annonces_free_photo_limit.sql` ajoute une colonne `photo_urls` ordonnée
+sans modifier les lignes existantes. La première URL est aussi enregistrée
+dans `imageUrl`, pour les versions antérieures de l'application.
+La contrainte SQL limite également les écritures directes, y compris via un
+ancien champ de photo. `test_annonce_free_photo_limit.sql` exerce cette
+contrainte avec des comptes fictifs, sans persistance des fixtures.
+Appliquer la migration en production avant de distribuer le nouveau client.
+Les anciens clients restent compatibles en lecture et en création, mais
+n'affichent que la photo principale et ne nettoient pas les photos secondaires
+si une annonce est supprimée depuis une ancienne version. Prévoir un nettoyage
+serveur des fichiers orphelins; ne jamais supprimer des fichiers référencés.
+Aucune augmentation payante n'est activée : au lancement tous les comptes
+ont trois photos au maximum. Pour une offre future, définir le tarif, le
+plafond et la durée, enregistrer les droits de compte côté serveur (pas dans
+un profil modifiable par l'utilisateur), remplacer la contrainte fixe par un
+contrôle de ces droits sur chaque publication et adapter le client. Ne pas
+facturer avant validation du mécanisme de paiement et de la politique de
+distribution.
+
+## Candidat de sortie 1.0.0+7
+- Limite des photos appliquée au serveur de production, ancienne miniature conservée.
+- Migration de conservation des conversations encore à activer après validation
+  du client compatible et de la procédure de suppression ; sans suppression de
+  comptes ou annonces réels pour les essais.
+- Le workflow Release vérifie l'identifiant Android, le certificat original
+  et la compatibilité des bibliothèques natives avant de produire APK et AAB.
+- Ne pas distribuer le candidat comme version officielle avant essais finaux
+  et validation de la politique de confidentialité et des parcours de suppression.

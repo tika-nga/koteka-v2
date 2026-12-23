@@ -436,30 +436,32 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
         return;
       }
 
-      final imageUrl = annonce.imageUrl.trim();
-
-if (imageUrl.isNotEmpty) {
-  try {
-    final uri = Uri.parse(imageUrl);
-    final marker = '/storage/v1/object/public/annonces/';
-    final position = uri.path.indexOf(marker);
-
-    if (position != -1) {
-      final filePath = Uri.decodeComponent(
-        uri.path.substring(position + marker.length),
-      );
-
-      if (filePath.startsWith('${user.id}/')) {
-        await _supabase.storage
-            .from('annonces')
-            .remove([filePath]);
+      // Remove every photo owned by this account, not just the thumbnail.
+      final filePaths = <String>{};
+      for (final imageUrl in annonce.photos) {
+        try {
+          final uri = Uri.parse(imageUrl);
+          const marker = '/storage/v1/object/public/annonces/';
+          final position = uri.path.indexOf(marker);
+          if (position == -1) continue;
+          final filePath = Uri.decodeComponent(
+            uri.path.substring(position + marker.length),
+          );
+          if (filePath.startsWith('${user.id}/')) {
+            filePaths.add(filePath);
+          }
+        } catch (_) {
+          debugPrint('Chemin de photo non reconnu.');
+        }
       }
-    }
-  } catch (e) {
-    debugPrint('Erreur suppression photo : $e');
-  }
-}
-if (!mounted) return;
+      if (filePaths.isNotEmpty) {
+        try {
+          await _supabase.storage.from('annonces').remove(filePaths.toList());
+        } catch (_) {
+          debugPrint('Nettoyage des photos de l’annonce incomplet.');
+        }
+      }
+      if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Annonce supprimée.')),
       );
