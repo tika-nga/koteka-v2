@@ -6,6 +6,7 @@ on:
       - main
       - localisation-v1
       - play-conformite
+      - annonces-cycle-6-8-mois
   workflow_dispatch:
 
 permissions:
