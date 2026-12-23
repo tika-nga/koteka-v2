@@ -11,6 +11,7 @@ import 'location_picker_screen.dart';
 import '../services/geocoding_service.dart';
 import '../models/annonce_photos.dart';
 import '../widgets/koteka_photo_gallery.dart';
+import '../widgets/annonce_photo_slots.dart';
 
 class PostAdScreen extends StatefulWidget {
   const PostAdScreen({super.key});
@@ -2185,52 +2186,12 @@ class _AddPhotoScreenState extends State<AddPhotoScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text(
-              '${_images.length}/$freeAnnoncePhotoLimit photos gratuites',
-              style: Theme.of(context).textTheme.titleMedium,
+            AnnoncePhotoSlots(
+              photoPaths: _images.map((image) => image.path).toList(),
+              isPicking: _isPicking,
+              onAdd: _chooseImage,
+              onRemove: (index) => setState(() => _images.removeAt(index)),
             ),
-            const SizedBox(height: 12),
-            if (_images.isEmpty)
-              Container(
-                height: 180,
-                decoration: BoxDecoration(
-                  color: Colors.grey.shade200,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: const Icon(Icons.add_photo_alternate_outlined, size: 60),
-              )
-            else
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  for (var index = 0; index < _images.length; index++)
-                    SizedBox(
-                      width: 100,
-                      child: Column(
-                        children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: Image.file(
-                              File(_images[index].path),
-                              width: 100,
-                              height: 100,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
-                          if (index == 0) const Text('Principale'),
-                          IconButton(
-                            tooltip: 'Retirer la photo ${index + 1}',
-                            onPressed: _isPicking
-                                ? null
-                                : () => setState(() => _images.removeAt(index)),
-                            icon: const Icon(Icons.delete_outline),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-              ),
             const SizedBox(height: 12),
             OutlinedButton.icon(
               onPressed: _isPicking || !canAddAnnoncePhoto(_images.length)
@@ -2239,7 +2200,7 @@ class _AddPhotoScreenState extends State<AddPhotoScreen> {
               icon: const Icon(Icons.add_photo_alternate_outlined),
               label: Text(
                 canAddAnnoncePhoto(_images.length)
-                    ? 'Ajouter une photo'
+                    ? 'Ajouter la photo ${_images.length + 1}'
                     : 'Limite gratuite atteinte',
               ),
             ),
