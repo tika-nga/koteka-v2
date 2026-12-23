@@ -102,3 +102,13 @@ un profil modifiable par l'utilisateur), remplacer la contrainte fixe par un
 contrôle de ces droits sur chaque publication et adapter le client. Ne pas
 facturer avant validation du mécanisme de paiement et de la politique de
 distribution.
+
+## Candidat de sortie 1.0.0+7
+- Limite des photos appliquée au serveur de production, ancienne miniature conservée.
+- Migration de conservation des conversations encore à activer après validation
+  du client compatible et de la procédure de suppression ; sans suppression de
+  comptes ou annonces réels pour les essais.
+- Le workflow Release vérifie l'identifiant Android, le certificat original
+  et la compatibilité des bibliothèques natives avant de produire APK et AAB.
+- Ne pas distribuer le candidat comme version officielle avant essais finaux
+  et validation de la politique de confidentialité et des parcours de suppression.
