@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:flutter_marketplace_template/models/annonce.dart';
+import 'package:flutter_marketplace_template/models/annonce_lifecycle.dart';
 import 'package:flutter_marketplace_template/screens/place_screen.dart';
 
 class MyAdsScreen extends StatefulWidget {
@@ -18,6 +19,7 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
   String? _errorMessage;
 
   List<Annonce> _annonces = [];
+  List<Map<String, dynamic>> _expiredNotices = [];
   final Set<String> _deletingIds = <String>{};
 
   @override
@@ -36,6 +38,7 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
         _isLoading = false;
         _errorMessage = 'Vous devez être connecté.';
         _annonces = [];
+        _expiredNotices = [];
       });
 
       return;
@@ -66,10 +69,27 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
       final annonces =
           rows.map(Annonce.fromJson).toList();
 
-      if (!mounted) return;
+      // The signed-in owner can read only their own lifecycle notices.
+      // An older backend may not yet have the notifications table.
+      var notices = <Map<String, dynamic>>[];
+      try {
+        final response = await _supabase
+            .from('koteka_annonce_notifications')
+            .select('title,expires_at')
+            .eq('user_id', user.id)
+            .eq('kind', 'expired')
+            .order('created_at', ascending: false)
+            .limit(10);
+        notices = List<Map<String, dynamic>>.from(response);
+      } catch (_) {
+        // Keep the existing ads screen available before backend rollout.
+      }
+
+      if (!mounted || _supabase.auth.currentUser?.id != user.id) return;
 
       setState(() {
         _annonces = annonces;
+        _expiredNotices = notices;
         _isLoading = false;
       });
     } catch (e) {
@@ -95,25 +115,11 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
     );
   }
 
-  bool _canRenew(Annonce annonce) {
-    final expiresAt = annonce.expiresAt;
-
-    if (expiresAt == null) {
-      return false;
-    }
-
-    final now = DateTime.now();
-
-    if (_isExpired(annonce)) {
-      return true;
-    }
-
-    final renewalStart = expiresAt.subtract(
-      const Duration(days: 7),
-    );
-
-    return !now.isBefore(renewalStart);
-  }
+  bool _canRenew(Annonce annonce) => canRenewAnnonce(
+    expiresAt: annonce.expiresAt,
+    isActive: annonce.isActive,
+    now: DateTime.now(),
+  );
 
   bool _canLowerPrice(Annonce annonce) {
     if (annonce.isService) {
@@ -186,7 +192,7 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
             'Renouveler l’annonce',
           ),
           content: const Text(
-            'Voulez-vous renouveler cette annonce ?',
+            'Renouveler gratuitement pour une nouvelle durée, sans perdre les jours restants ?',
           ),
           actions: [
             TextButton(
@@ -555,17 +561,18 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
             const AlwaysScrollableScrollPhysics(),
         padding:
             const EdgeInsets.all(24),
-        children: const [
-          SizedBox(height: 100),
+        children: [
+          if (_expiredNotices.isNotEmpty) _buildExpiredNotices(),
+          const SizedBox(height: 100),
 
-          Icon(
+          const Icon(
             Icons.inventory_2_outlined,
             size: 56,
           ),
 
-          SizedBox(height: 16),
+          const SizedBox(height: 16),
 
-          Text(
+          const Text(
             'Vous n’avez encore '
             'aucune annonce.',
             textAlign: TextAlign.center,
@@ -584,17 +591,39 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
           const AlwaysScrollableScrollPhysics(),
       padding:
           const EdgeInsets.all(16),
-      itemCount: _annonces.length,
+      itemCount: _annonces.length + (_expiredNotices.isEmpty ? 0 : 1),
       separatorBuilder: (_, __) =>
           const SizedBox(height: 12),
       itemBuilder: (
         context,
         index,
       ) {
-        return _buildAnnonceCard(
-          _annonces[index],
-        );
+        if (_expiredNotices.isNotEmpty && index == 0) {
+          return _buildExpiredNotices();
+        }
+        final adIndex = index - (_expiredNotices.isEmpty ? 0 : 1);
+        return _buildAnnonceCard(_annonces[adIndex]);
       },
+    );
+  }
+
+  Widget _buildExpiredNotices() {
+    return Card(
+      child: ExpansionTile(
+        leading: const Icon(Icons.notifications_none),
+        title: const Text('Annonces expirées'),
+        subtitle: Text('${_expiredNotices.length} dernières alertes'),
+        children: [
+          for (final notice in _expiredNotices)
+            ListTile(
+              title: Text((notice['title'] as String?) ?? 'Annonce'),
+              subtitle: Text(
+                'Cette annonce n’est plus en ligne.'
+                '${DateTime.tryParse(notice['expires_at']?.toString() ?? '') == null ? '' : ' Expiration : ${annonceDeadlineLabel(DateTime.parse(notice['expires_at'].toString()))}.'}',
+              ),
+            ),
+        ],
+      ),
     );
   }
 
@@ -709,7 +738,7 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
                   _StatusBadge(
                     text: active
                         ? 'Active'
-                        : 'Expirée',
+                        : expired ? 'Expirée' : 'Inactive',
                     icon: active
                         ? Icons
                             .check_circle_outline
@@ -729,6 +758,20 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
                 ],
               ),
 
+              if (annonce.expiresAt != null) ...[
+                const SizedBox(height: 8),
+                Text('Expiration : ${annonceDeadlineLabel(annonce.expiresAt!)}'),
+              ],
+              if (canRenew) ...[
+                const SizedBox(height: 8),
+                Text(
+                  'Votre annonce expire bientôt. Renouvelez-la avant son expiration.',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
               ...[
                 const SizedBox(height: 14),
 
