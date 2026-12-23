@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_marketplace_template/main.dart';
 import 'package:flutter_marketplace_template/models/chat.dart';
+import 'package:flutter_marketplace_template/models/conversation_access.dart';
 import 'package:flutter_marketplace_template/models/message.dart';
 import 'package:flutter_marketplace_template/services/fetch_response.dart';
 import 'package:flutter_marketplace_template/services/logger_service.dart';
@@ -244,7 +245,6 @@ class ChatServiceSupabase implements IChatService {
   // =========================================================
 
   @override
-@override
 Future<FetchResponse<Message>> sendMessage({
   required String senderId,
   required String chatId,
@@ -289,16 +289,11 @@ Future<FetchResponse<Message>> sendMessage({
       );
     }
 
-    final buyerId =
-        conversation['buyer_id']
-            ?.toString();
-
-    final sellerId =
-        conversation['seller_id']
-            ?.toString();
-
-    if (currentUserId != buyerId &&
-        currentUserId != sellerId) {
+    final access = ConversationAccess.fromRow(conversation, currentUserId);
+    if (access == ConversationAccess.closed) {
+      return FetchOneFailure('Compte supprimé : conversation en lecture seule.');
+    }
+    if (access != ConversationAccess.open) {
       return FetchOneFailure(
         'Vous ne participez pas à cette conversation.',
       );
@@ -508,22 +503,15 @@ Future<void> setLastReadMessageAt({
         );
       }
 
-      final buyerId =
-          response['buyer_id'].toString();
+      final buyerId = response['buyer_id'] as String?;
 
-      final sellerId =
-          response['seller_id'].toString();
+      final sellerId = response['seller_id'] as String?;
 
-      if (buyerId == userId) {
-        return FetchOneSuccess(
-          sellerId,
-        );
+      if (buyerId == userId && sellerId != null) {
+        return FetchOneSuccess(sellerId);
       }
-
-      if (sellerId == userId) {
-        return FetchOneSuccess(
-          buyerId,
-        );
+      if (sellerId == userId && buyerId != null) {
+        return FetchOneSuccess(buyerId);
       }
 
       return FetchOneFailure(
@@ -557,16 +545,11 @@ Future<void> setLastReadMessageAt({
         final id =
             row['id'].toString();
 
-        final buyerId =
-            row['buyer_id'].toString();
-
-        final sellerId =
-            row['seller_id'].toString();
-
-        result[id] =
-            buyerId == userId
-                ? sellerId
-                : buyerId;
+        final buyerId = row['buyer_id'] as String?;
+        final sellerId = row['seller_id'] as String?;
+        final other = buyerId == userId ? sellerId :
+            (sellerId == userId ? buyerId : null);
+        if (other != null) result[id] = other;
       }
 
       return FetchOneSuccess(result);
@@ -729,14 +712,8 @@ Future<void> setLastReadMessageAt({
 
       final conversationIds =
           conversationRows
-              .where(
-                (row) =>
-                    row['buyer_id']
-                            ?.toString() ==
-                        userId ||
-                    row['seller_id']
-                            ?.toString() ==
-                        userId,
+              .where((row) =>
+                ConversationAccess.fromRow(row, userId) == ConversationAccess.open,
               )
               .map(
                 (row) =>
@@ -790,11 +767,9 @@ Future<void> setLastReadMessageAt({
   Future<void> deleteUserChats(
     String userId,
   ) async {
-    // Les conversations utilisent ON DELETE CASCADE
-    // sur buyer_id / seller_id.
-    //
-    // La suppression définitive de auth.users
-    // doit rester une opération serveur sécurisée.
+    // Account deletion belongs to the protected server workflow.
+    // Once the archive migration is active, participant IDs are detached
+    // and existing conversation history is kept.
     Log.info(
       'Les conversations Koteka sont liées au compte utilisateur.',
     );

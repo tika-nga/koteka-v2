@@ -57,3 +57,19 @@ via leur accès administrateur. Les utilisateurs ne peuvent ni lire les
 signalements ni modifier leur état. Les demandes de suppression sont
 enregistrées, pas exécutées automatiquement: une procédure opérationnelle
 de vérification et de suppression des données et fichiers reste obligatoire.
+
+### Historique après suppression d'un compte
+La migration de préparation preserve_conversations_on_account_deletion.sql
+détache les références d'identité du compte supprimé (y compris les auteurs
+de ses anciens messages), conserve leur texte pour l'autre participant, et
+interdit les nouveaux envois côté base. Les conversations restent visibles
+uniquement au participant encore actif. Le client compatible remplace le
+champ de saisie par une notice de lecture seule. La suppression d'une annonce
+ne supprime plus l'historique. Cette préparation ne lève pas les garde-fous
+administratifs pour les autres données (fichiers, signalements, annonces,
+relations, etc.). Tester uniquement dans un projet isolé avant déploiement.
+Le script test_preserve_conversations.sql crée des données fictives dans une
+transaction annulée ; ne pas l'exécuter sur la production.
+La conservation des messages partagés et le traitement des informations
+personnelles éventuellement contenues dans leur texte doivent être définis
+dans la politique de confidentialité avant la sortie publique.

@@ -255,7 +255,9 @@ class _ChatsListScreenState
                                     .start,
                             children: [
                               Text(
-                                chat.annonceTitle
+                                chat.isReadOnly
+    ? 'Compte supprimé'
+    : chat.annonceTitle
             ?.trim()
             .isNotEmpty ==
         true
@@ -290,7 +292,12 @@ class _ChatsListScreenState
                                 height: 5,
                               ),
 
-                              if (isUnread)
+                              if (chat.isReadOnly)
+                                const Text(
+                                  'Conversation en lecture seule',
+                                  style: TextStyle(fontSize: 14, color: Colors.grey),
+                                )
+                              else if (isUnread)
                                 const Text(
                                   'Non lu',
                                   style:

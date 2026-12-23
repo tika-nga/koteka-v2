@@ -99,10 +99,13 @@ class Chat {
     );
   }
 
+  bool get isReadOnly => buyerId == null || buyerId!.isEmpty ||
+      sellerId == null || sellerId!.isEmpty;
+
   bool isUnreadFor(
     String currentUserId,
   ) {
-    if (lastMessageId == null) {
+    if (isReadOnly || lastMessageId == null) {
       return false;
     }
 
