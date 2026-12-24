@@ -10,19 +10,46 @@ alter table koteka_moderation.annonce_expired_photo_candidates
   add column next_attempt_at timestamptz not null default now(),
   add column lease_token uuid,
   add column lease_until timestamptz,
-  add column result_code text;
+  add column result_code text,
+  add column completed_at timestamptz;
 create index koteka_photo_candidate_work_idx
 on koteka_moderation.annonce_expired_photo_candidates(state,next_attempt_at);
 
 -- Path reservations remain even after a successful deletion. An app upload
 -- always uses a new file name; reattaching a retired path is not permitted.
 create table koteka_moderation.annonce_retired_photo_paths(
-  object_path text primary key,
+  path_digest text primary key,
   candidate_id uuid not null,
   created_at timestamptz not null default now()
 );
 alter table koteka_moderation.annonce_retired_photo_paths enable row level security;
 revoke all on koteka_moderation.annonce_retired_photo_paths from public,anon,authenticated;
+
+-- Retain only a SHA-256 digest, not a user's UUID or file URL, to prevent reuse.
+create function koteka_moderation.annonce_photo_digest(p_path text)
+returns text language sql immutable strict set search_path=''
+as $ select encode(sha256(convert_to(p_path,'UTF8')),'hex') $;
+
+-- Every authorized ad deletion (manual, admin or expiry) enqueues its
+-- existing URLs. No attempt is made to assign an owner to legacy orphan ads.
+create function koteka_moderation.queue_deleted_annonce_photos()
+returns trigger language plpgsql security definer set search_path=''
+as $
+begin
+  if old.user_id is not null then
+    insert into koteka_moderation.annonce_expired_photo_candidates(annonce_id,owner_id,photo_url)
+    select old.id,old.user_id,u from (select distinct unnest(
+      coalesce(old.photo_urls,'{}'::text[])||array[old."imageUrl",old."ImageUrl"]) as u) q
+    where u is not null and octet_length(u) between 1 and 1500
+    on conflict (annonce_id,photo_url) do nothing;
+  end if;
+  return old;
+end
+$;
+revoke all on function koteka_moderation.queue_deleted_annonce_photos() from public,anon,authenticated;
+create trigger koteka_queue_deleted_annonce_photos
+after delete on public.annonces for each row
+execute function koteka_moderation.queue_deleted_annonce_photos();
 
 create function koteka_moderation.annonce_photo_path(p_url text)
 returns text language sql immutable strict set search_path=''
@@ -71,7 +98,7 @@ begin
       end if;
     else
       perform pg_advisory_xact_lock(hashtextextended('koteka-annonce-photo:'||p,0));
-      if exists(select 1 from koteka_moderation.annonce_retired_photo_paths r where r.object_path=p) then
+      if exists(select 1 from koteka_moderation.annonce_retired_photo_paths r where r.path_digest=koteka_moderation.annonce_photo_digest(p)) then
         raise exception 'Cette photo n’est plus disponible. Importez-la de nouveau.' using errcode='42501';
       end if;
     end if;
@@ -92,7 +119,7 @@ as $$
 begin
   if auth.uid() is null or p_path is null then return false; end if;
   perform pg_advisory_xact_lock(hashtextextended('koteka-annonce-photo:'||p_path,0));
-  return not exists(select 1 from koteka_moderation.annonce_retired_photo_paths r where r.object_path=p_path);
+  return not exists(select 1 from koteka_moderation.annonce_retired_photo_paths r where r.path_digest=koteka_moderation.annonce_photo_digest(p_path));
 end
 $$;
 revoke all on function koteka_moderation.annonce_storage_path_available(text) from public,anon,authenticated;
@@ -123,6 +150,9 @@ begin
     and versioning_status::text='DISABLED') then
     raise exception 'Bucket annonces absent ou avec versioning : revue requise';
   end if;
+  -- Successful receipts are short-lived. The digest remains without the URL.
+  delete from koteka_moderation.annonce_expired_photo_candidates
+  where state='done' and completed_at<now()-interval '30 days';
   for c in select q.* from koteka_moderation.annonce_expired_photo_candidates q
     where q.created_at<=now()-interval '10 minutes'
       and ((q.state in ('waiting','retry') and q.next_attempt_at<=now()) or
@@ -147,7 +177,7 @@ begin
     select coalesce(o.owner_id,o.owner::text) into object_owner
       from storage.objects o where o.bucket_id='annonces' and o.name=path;
     if not found then
-      update koteka_moderation.annonce_expired_photo_candidates set state='done',result_code='already_absent'
+      update koteka_moderation.annonce_expired_photo_candidates set state='done',result_code='already_absent',completed_at=now()
         where candidate_id=c.candidate_id;
       continue;
     end if;
@@ -156,10 +186,10 @@ begin
         result_code='owner_mismatch_or_attempt_limit' where candidate_id=c.candidate_id;
       continue;
     end if;
-    insert into koteka_moderation.annonce_retired_photo_paths(object_path,candidate_id) values(path,c.candidate_id)
-    on conflict (object_path) do nothing;
+    insert into koteka_moderation.annonce_retired_photo_paths(path_digest,candidate_id) values(koteka_moderation.annonce_photo_digest(path),c.candidate_id)
+    on conflict (path_digest) do nothing;
     if not exists(select 1 from koteka_moderation.annonce_retired_photo_paths r
-        where r.object_path=path and r.candidate_id=c.candidate_id) then
+        where r.path_digest=koteka_moderation.annonce_photo_digest(path) and r.candidate_id=c.candidate_id) then
       update koteka_moderation.annonce_expired_photo_candidates set state='retry',
         result_code='another_candidate_owns_reservation',next_attempt_at=now()+interval '1 day'
         where candidate_id=c.candidate_id;
@@ -192,13 +222,14 @@ begin
     where q.candidate_id=p_id for update;
   if not found or c.state<>'leased' or p_token is null or c.lease_token is distinct from p_token then return false; end if;
   if not exists(select 1 from koteka_moderation.annonce_retired_photo_paths r
-    where r.object_path=c.object_path and r.candidate_id=p_id) then
+    where r.path_digest=koteka_moderation.annonce_photo_digest(c.object_path) and r.candidate_id=p_id) then
     raise exception 'Réservation absente';
   end if;
   gone:=not exists(select 1 from storage.objects o where o.bucket_id='annonces' and o.name=c.object_path);
   update koteka_moderation.annonce_expired_photo_candidates set
     state=case when gone then 'done' when c.attempts>=8 then 'review' else 'retry' end,
     result_code=case when gone then 'confirmed_absent' else 'storage_not_yet_absent' end,
+    completed_at=case when gone then now() else null end,
     next_attempt_at=now()+make_interval(mins=>least(1440,5*(1<<least(c.attempts,8)))),
     lease_token=null,lease_until=null
   where candidate_id=p_id;
@@ -207,5 +238,5 @@ end
 $$;
 revoke all on function public.koteka_finish_expired_photo(uuid,uuid) from public,anon,authenticated,service_role;
 grant execute on function public.koteka_finish_expired_photo(uuid,uuid) to service_role;
-revoke all on function koteka_moderation.annonce_photo_path(text),koteka_moderation.annonce_photo_has_reference(text) from public,anon,authenticated;
+revoke all on function koteka_moderation.annonce_photo_digest(text),koteka_moderation.annonce_photo_path(text),koteka_moderation.annonce_photo_has_reference(text) from public,anon,authenticated;
 commit;
