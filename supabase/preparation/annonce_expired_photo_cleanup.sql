@@ -127,7 +127,7 @@ begin
     where q.created_at<=now()-interval '10 minutes'
       and ((q.state in ('waiting','retry') and q.next_attempt_at<=now()) or
            (q.state='leased' and q.lease_until<=now()))
-    order by q.created_at,q.candidate_id limit 10 for update of q skip locked
+    order by q.created_at,q.candidate_id limit 5 for update of q skip locked
   loop
     path:=koteka_moderation.annonce_photo_path(c.photo_url);
     if path is null or split_part(path,'/',1)<>c.owner_id::text
