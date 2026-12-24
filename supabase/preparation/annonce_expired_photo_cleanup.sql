@@ -28,13 +28,13 @@ revoke all on koteka_moderation.annonce_retired_photo_paths from public,anon,aut
 -- Retain only a SHA-256 digest, not a user's UUID or file URL, to prevent reuse.
 create function koteka_moderation.annonce_photo_digest(p_path text)
 returns text language sql immutable strict set search_path=''
-as $ select encode(sha256(convert_to(p_path,'UTF8')),'hex') $;
+as $$ select encode(sha256(convert_to(p_path,'UTF8')),'hex') $$;
 
 -- Every authorized ad deletion (manual, admin or expiry) enqueues its
 -- existing URLs. No attempt is made to assign an owner to legacy orphan ads.
 create function koteka_moderation.queue_deleted_annonce_photos()
 returns trigger language plpgsql security definer set search_path=''
-as $
+as $$
 begin
   if old.user_id is not null then
     insert into koteka_moderation.annonce_expired_photo_candidates(annonce_id,owner_id,photo_url)
@@ -45,7 +45,7 @@ begin
   end if;
   return old;
 end
-$;
+$$;
 revoke all on function koteka_moderation.queue_deleted_annonce_photos() from public,anon,authenticated;
 create trigger koteka_queue_deleted_annonce_photos
 after delete on public.annonces for each row
