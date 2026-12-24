@@ -7,6 +7,7 @@ on:
       - localisation-v1
       - play-conformite
       - annonces-cycle-6-8-mois
+      - annonces-nettoyage-photos
   workflow_dispatch:
 
 permissions:
@@ -20,6 +21,14 @@ jobs:
     steps:
       - name: Récupérer le projet
         uses: actions/checkout@v4
+
+      - name: Installer Node pour les tests du worker
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Tester le nettoyage photo sans réseau
+        run: node --test supabase/functions/koteka-expired-photo-cleanup/worker.test.mjs
 
       - name: Installer Java
         uses: actions/setup-java@v4
