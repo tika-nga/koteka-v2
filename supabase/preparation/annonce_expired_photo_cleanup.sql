@@ -61,9 +61,13 @@ begin
   loop
     p:=koteka_moderation.annonce_photo_path(u);
     if p is null then
-      if strpos(u,'/annonces/')>0 and (tg_op='INSERT' or not coalesce(u=any(
-        coalesce(old.photo_urls,'{}'::text[])||array[old."imageUrl",old."ImageUrl"]),false)) then
-        raise exception 'Format de photo non pris en charge' using errcode='22023';
+      if strpos(u,'/annonces/')>0 then
+        if tg_op='INSERT' then
+          raise exception 'Format de photo non pris en charge' using errcode='22023';
+        elsif not coalesce(u=any(coalesce(old.photo_urls,'{}'::text[])||
+          array[old."imageUrl",old."ImageUrl"]),false) then
+          raise exception 'Format de photo non pris en charge' using errcode='22023';
+        end if;
       end if;
     else
       perform pg_advisory_xact_lock(hashtextextended('koteka-annonce-photo:'||p,0));
@@ -132,7 +136,7 @@ begin
         where candidate_id=c.candidate_id;
       continue;
     end if;
-    perform pg_advisory_xact_lock(hashtextextended('koteka-annonce-photo:'||path,0));
+    if not pg_try_advisory_xact_lock(hashtextextended('koteka-annonce-photo:'||path,0)) then continue; end if;
     if exists(select 1 from public.annonces a where a.id=c.annonce_id)
         or koteka_moderation.annonce_photo_has_reference(path) then
       update koteka_moderation.annonce_expired_photo_candidates set state='retry',
