@@ -38,11 +38,15 @@ begin
   if koteka_moderation.annonce_photo_has_reference(p) then
     raise exception 'Reference remains after fixture deletion';
   end if;
+  if not exists(select 1 from koteka_moderation.annonce_expired_photo_candidates
+    where annonce_id=ad and photo_url=alternate) then
+    raise exception 'Manual deletion failed to enqueue its photo';
+  end if;
   insert into koteka_moderation.annonce_expired_photo_candidates(
     annonce_id,owner_id,photo_url,candidate_id,object_path,state,lease_token,lease_until)
     values(ad,owner_id,u,leased_id,p,'leased',lease,now()+interval '10 minutes');
-  insert into koteka_moderation.annonce_retired_photo_paths(object_path,candidate_id)
-    values(p,leased_id);
+  insert into koteka_moderation.annonce_retired_photo_paths(path_digest,candidate_id)
+    values(koteka_moderation.annonce_photo_digest(p),leased_id);
   perform set_config('request.jwt.claim.sub',owner_id::text,true);
   perform set_config('request.jwt.claims',jsonb_build_object('sub',owner_id,'role','authenticated')::text,true);
   execute 'set local role authenticated';
@@ -70,10 +74,10 @@ begin
   execute 'reset role';
   perform set_config('request.jwt.claims','{}',true);
   if not exists(select 1 from koteka_moderation.annonce_expired_photo_candidates
-      where candidate_id=leased_id and state='done' and result_code='confirmed_absent')
-    or not exists(select 1 from koteka_moderation.annonce_retired_photo_paths where object_path=p) then
+      where candidate_id=leased_id and state='done' and completed_at is not null and result_code='confirmed_absent')
+    or not exists(select 1 from koteka_moderation.annonce_retired_photo_paths where path_digest=koteka_moderation.annonce_photo_digest(p)) then
     raise exception 'Reservation or confirmed state lost';
   end if;
 end $test$;
-select 'PASS: strict path parsing, inactive and aliased references protected, retired path reuse blocked, client RPC denied, lease token and confirmed absences checked' as result;
+select 'PASS: manual queue, strict path parsing, inactive and aliased references protected, retired path reuse blocked, client RPC denied, lease token and confirmed absences checked' as result;
 rollback;
