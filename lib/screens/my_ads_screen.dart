@@ -403,7 +403,7 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
         title: const Text('Supprimer l’annonce ?'),
         content: Text(
           'Voulez-vous supprimer définitivement « ${annonce.title} » ? '
-          'Cette action est irréversible.',
+          'Cette action est irréversible. Les conversations liées restent accessibles pendant 30 jours.',
         ),
         actions: [
           TextButton(
@@ -442,31 +442,9 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
         return;
       }
 
-      // Remove every photo owned by this account, not just the thumbnail.
-      final filePaths = <String>{};
-      for (final imageUrl in annonce.photos) {
-        try {
-          final uri = Uri.parse(imageUrl);
-          const marker = '/storage/v1/object/public/annonces/';
-          final position = uri.path.indexOf(marker);
-          if (position == -1) continue;
-          final filePath = Uri.decodeComponent(
-            uri.path.substring(position + marker.length),
-          );
-          if (filePath.startsWith('${user.id}/')) {
-            filePaths.add(filePath);
-          }
-        } catch (_) {
-          debugPrint('Chemin de photo non reconnu.');
-        }
-      }
-      if (filePaths.isNotEmpty) {
-        try {
-          await _supabase.storage.from('annonces').remove(filePaths.toList());
-        } catch (_) {
-          debugPrint('Nettoyage des photos de l’annonce incomplet.');
-        }
-      }
+      // The server queues every associated photo in the same transaction
+      // as listing deletion. It checks ownership and all remaining references
+      // before removing files; the client must not remove them directly.
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Annonce supprimée.')),
