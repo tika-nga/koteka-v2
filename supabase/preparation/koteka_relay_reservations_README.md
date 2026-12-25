@@ -1,0 +1,65 @@
+# Préparation des réservations du point relais
+
+## Périmètre du pilote
+Le nouveau fichier `koteka_relay_reservations.sql` est une préparation SQL
+non appliquée à Supabase. Il ne contient pas l'adresse réelle ni de données
+clients, ne modifie pas les annonces existantes et ne débite rien.
+Il ne gère que le retrait en espèces payé **directement au vendeur**.
+Les moyens Mobile Money et la livraison seront des parcours séparés, validés
+avant activation. Aucun compte de personnel n'est attribué et aucun relais
+n'est activé par ce fichier.
+
+La réservation choisie explicitement par un utilisateur authentifié est créée
+avec le prix et le vendeur relus côté serveur ; le vendeur peut accepter,
+refuser et l'acheteur peut annuler. Un agent affecté au relais programme
+le rendez-vous. Après le créneau, l'acheteur et le vendeur peuvent attester
+la remise. Un agent distinct peut clôturer uniquement après les deux
+confirmations. Ce statut est une attestation de remise, jamais une preuve
+d'encaissement. Un litige bloque toute clôture automatique. Les réservations
+sont protégées des choix incompatibles et doublons ; une annonce de bien
+unique ne peut pas avoir deux demandes acceptées ni une nouvelle vente
+après une remise terminée. Une annonce vendue doit être clôturée ou republiée
+séparément par un processus à définir.
+
+## API et sécurité
+- `koteka_available_relays` : identifiant, libellé et commune seulement.
+- `koteka_request_cash_pickup` : demande idempotente, pas de paiement.
+- `koteka_list_relay_reservations` : uniquement participant ou personnel
+  affecté au relais, pagination, sans adresse exacte.
+- `koteka_relay_action` : transitions contrôlées selon utilisateur et état.
+- `koteka_relay_address` : adresse privée uniquement pour une demande de
+  retrait acceptée ou programmée et un participant/agent affecté. Une demande
+  en attente, annulée, terminée ou en litige ne donne pas accès à l'adresse.
+- Toutes les tables RLS restent dans `koteka_relay_private`, non exposé
+  au Data API. Les RPC publics sont invocateurs ; les fonctions privées
+  à privilège effectuent les vérifications, sans SQL dynamique ni droits
+  directs aux utilisateurs sur les tables. Ne pas exposer ce schéma.
+  Les agents sont affectés côté administration sécurisée, jamais par le client.
+- La suppression d'un compte annule techniquement son identifiant de
+  participation (FK SET NULL), pas une preuve de règlement ; prévoir la
+  clôture/revue des réservations orphelines et un calendrier de purge
+  approuvé avant production.
+
+## Tests
+Un workflow PostgreSQL 17 jetable lance un schéma synthétique reproduisant
+les colonnes nécessaires d'annonces, puis les vérifications de droits,
+adresses, transitions, idempotence et remise. Aucun accès à Supabase hébergé.
+Le fixture ne doit **jamais** être appliqué à une base réelle. Flutter inclut
+une proposition d'écran administrateur avec actions selon l'état, non liée
+au parcours navigation/application ni aux RPC.
+
+## Avant activation
+1. Examiner et adapter ce SQL aux contraintes et politiques complètes du
+   projet de test Supabase, faire vérifier RLS et fonctions/advisors,
+   puis tester les RPC avec de vrais JWT de comptes de test.
+2. Prévoir capacité et créneaux, horaires, présence des agents, frais de
+   service et informations d'annulation. Le pilote ne contrôle pas encore la
+   capacité par créneau ni la résolution manuelle de litige ; les prévoir.
+3. Protéger l'administration et la configuration en accès privilégié ;
+   ajouter le relais et son adresse dans la table privée seulement à
+   l'ouverture autorisée, sans les commettre dans Git. Attribuer les agents.
+4. Mettre à jour la politique de confidentialité et les conditions du relais
+   (rétention, identité, responsabilités, vérification, sécurité physique).
+5. Relier la navigation et les pages à ces RPC après validation et
+   confirmation des changements en production. Conserver les paiements
+   désactivés tant qu'aucun système conforme n'est connecté.
