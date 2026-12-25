@@ -272,7 +272,7 @@ class _FavoritePlacesScreenState
                       ),
                       const SizedBox(height: 6),
                       Text(
-                        '${annonce.price} FC',
+                        annonce.priceLabel,
                         style: TextStyle(
                           fontSize: 16,
                           fontWeight:
@@ -286,7 +286,7 @@ class _FavoritePlacesScreenState
                           .isNotEmpty) ...[
                         const SizedBox(height: 5),
                         Text(
-                          annonce.category,
+                          annonce.categoryLabel,
                           maxLines: 1,
                           overflow:
                               TextOverflow.ellipsis,

@@ -110,7 +110,7 @@ begin
   if not found or listing.user_id is null or listing.user_id=u or
      not coalesce(listing.is_active,false) or listing.expires_at is null or
      listing.expires_at <= now() or nullif(btrim(listing.family),'') is null or
-     lower(btrim(listing.family))='prestations de services' then
+     lower(btrim(listing.family)) in ('prestations de services','immobilier') then
     raise exception 'Listing unavailable' using errcode='22023';
   end if;
   if exists (select 1 from koteka_relay_private.reservations r0
@@ -197,6 +197,7 @@ begin
     if not found or listing.user_id is distinct from r.seller_id or
        not coalesce(listing.is_active,false) or listing.expires_at is null or
        listing.expires_at<=now() or
+       lower(btrim(coalesce(listing.family,''))) in ('prestations de services','immobilier') or
        (case when btrim(listing.price::text) ~ '^[0-9]{1,14}$'
          then btrim(listing.price::text)::bigint is distinct from r.price_cdf
          else true end) then

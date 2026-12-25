@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:flutter_marketplace_template/models/annonce.dart';
+import 'package:flutter_marketplace_template/models/koteka_property.dart';
 import 'package:flutter_marketplace_template/models/koteka_promotion.dart';
 import 'package:flutter_marketplace_template/screens/place_screen.dart';
 import 'package:flutter_marketplace_template/views/components/filter_buttons.dart';
@@ -24,6 +25,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String? _selectedFamily;
   String? _selectedCategory;
+  String? _selectedPropertyType;
 
   int? _selectedMinPrice;
   int? _selectedMaxPrice;
@@ -83,6 +85,8 @@ class _HomeScreenState extends State<HomeScreen> {
     'Matelas',
   ],
 
+  kotekaRealEstateFamily: kotekaRealEstateTransactions,
+
   'Instruments': [
     'Guitares',
     'Pianos / Claviers',
@@ -124,6 +128,7 @@ class _HomeScreenState extends State<HomeScreen> {
   'Électronique': Icons.devices_outlined,
   'Électroménager': Icons.kitchen_outlined,
   'Maison / Ndaku': Icons.chair_outlined,
+  kotekaRealEstateFamily: Icons.apartment_outlined,
   'Instruments': Icons.music_note_outlined,
   'Matériel chantier': Icons.construction_outlined,
   'Prestations de services': Icons.handyman_outlined,
@@ -387,6 +392,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (_selectedVehicleCategory != null) {
         _selectedFamily = 'Véhicules';
         _selectedCategory = _selectedVehicleCategory;
+        _selectedPropertyType = null;
       }
 
       _userPosition = newPosition;
@@ -397,6 +403,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _selectedFamily = null;
       _selectedCategory = null;
+      _selectedPropertyType = null;
 
       _selectedMinPrice = null;
       _selectedMaxPrice = null;
@@ -536,6 +543,11 @@ class _HomeScreenState extends State<HomeScreen> {
       return false;
     }
 
+    if (_selectedFamily == kotekaRealEstateFamily &&
+        _selectedPropertyType != null &&
+        annonce['item_type']?.toString().trim() != _selectedPropertyType) {
+      return false;
+    }
     return true;
   }
 
@@ -1180,6 +1192,24 @@ Center(
               },
             ).toList(),
           ),
+          if (_selectedFamily == kotekaRealEstateFamily &&
+              _selectedCategory != null) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final type in kotekaPropertyTypesFor(_selectedCategory ?? ''))
+                  ChoiceChip(
+                    label: Text(type),
+                    selected: _selectedPropertyType == type,
+                    onSelected: (selected) => setState(() {
+                      _selectedPropertyType = selected ? type : null;
+                    }),
+                  ),
+              ],
+            ),
+          ],
         ],
       ],
     );
@@ -1202,12 +1232,29 @@ Center(
             BorderRadius.circular(14),
         onTap: () {
           setState(() {
+            _selectedPropertyType = null;
             if (selected) {
               _selectedFamily = null;
               _selectedCategory = null;
             } else {
               _selectedFamily = family;
               _selectedCategory = null;
+              if (family == kotekaRealEstateFamily) {
+                // Ne pas garder les anciens filtres véhicules lors d'une
+                // recherche de logement.
+                _selectedVehicleCategory = null;
+                _selectedBrand = null;
+                _selectedModel = null;
+                _selectedManufactureYear = null;
+                _selectedVehicleType = null;
+                _selectedFuelType = null;
+                _selectedTransmission = null;
+                _selectedMotorization = null;
+                _selectedMaxMileage = null;
+                _selectedVehicleCondition = null;
+                _selectedDoorCount = null;
+                _selectedSeatCount = null;
+              }
             }
           });
         },
@@ -1299,10 +1346,8 @@ Center(
       selected: selected,
       onSelected: (_) {
         setState(() {
-          _selectedCategory =
-              selected
-                  ? null
-                  : category;
+          _selectedCategory = selected ? null : category;
+          _selectedPropertyType = null;
         });
       },
     );
@@ -1701,9 +1746,7 @@ Center(
                             height: 5,
                           ),
                           Text(
-                            category.isNotEmpty
-                                ? category
-                                : family,
+                            annonceModel.categoryLabel,
                             maxLines: 1,
                             overflow:
                                 TextOverflow

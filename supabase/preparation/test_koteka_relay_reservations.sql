@@ -12,7 +12,8 @@ insert into public.annonces values
  (11,'10000000-0000-0000-0000-000000000001','20000','Électronique',true,now()+interval '1 month'),
  (12,'10000000-0000-0000-0000-000000000001','20000','Prestations de services',true,now()+interval '1 month'),
  (13,'10000000-0000-0000-0000-000000000001','20000','Maison',true,now()+interval '1 month'),
- (14,'10000000-0000-0000-0000-000000000001','20000','Maison',false,now()+interval '1 month');
+ (14,'10000000-0000-0000-0000-000000000001','20000','Maison',false,now()+interval '1 month'),
+ (15,'10000000-0000-0000-0000-000000000001','20000','Immobilier',true,now()+interval '1 month');
 insert into koteka_relay_private.relay_points(id,label,commune,private_address,is_active) values
  ('20000000-0000-0000-0000-000000000001','Relais A fictif','Commune test','ADRESSE FICTIVE A',true),
  ('20000000-0000-0000-0000-000000000002','Relais B fictif','Commune test','ADRESSE FICTIVE B',true),
@@ -56,6 +57,10 @@ do $$ declare list jsonb; begin
   begin
     perform public.koteka_request_cash_pickup(12,'20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000012');
     raise exception 'Service purchase should fail';
+  exception when invalid_parameter_value then null; end;
+  begin
+    perform public.koteka_request_cash_pickup(15,'20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000015');
+    raise exception 'Real estate must not use relay pickup';
   exception when invalid_parameter_value then null; end;
   begin
     perform public.koteka_request_cash_pickup(14,'20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000014');

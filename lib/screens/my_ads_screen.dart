@@ -281,8 +281,7 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
                 CrossAxisAlignment.start,
             children: [
               Text(
-                'Prix actuel : '
-                '${annonce.price} FC',
+                'Prix actuel : ${annonce.priceLabel}',
               ),
 
               const SizedBox(height: 16),
@@ -292,13 +291,10 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
                 keyboardType:
                     TextInputType.number,
                 autofocus: true,
-                decoration:
-                    const InputDecoration(
-                  labelText:
-                      'Nouveau prix',
-                  suffixText: 'FC',
-                  border:
-                      OutlineInputBorder(),
+                decoration: InputDecoration(
+                  labelText: annonce.isRental ? 'Nouveau loyer mensuel' : 'Nouveau prix',
+                  suffixText: annonce.isRental ? 'FC / mois' : 'FC',
+                  border: const OutlineInputBorder(),
                 ),
               ),
             ],
