@@ -52,10 +52,9 @@ export async function runCleanup(req, cfg, fetcher = fetch) {
   let confirmed = 0;
   for (const row of rows) {
     // Exact object endpoint, never bucket deletion. No caller path or redirects.
-    const safePath = row.path.split("/").map(encodeURIComponent).join("/");
     try {
-      await fetcher(`${cfg.origin}/storage/v1/object/annonces/${safePath}`, {
-        method: "DELETE", headers, redirect: "error",
+      await fetcher(`${cfg.origin}/storage/v1/object/annonces`, {
+        method: "DELETE", headers, body: JSON.stringify({ prefixes: [row.path] }), redirect: "error",
         signal: AbortSignal.timeout(6000),
       });
     } catch {

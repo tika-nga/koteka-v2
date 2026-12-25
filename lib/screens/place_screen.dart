@@ -1,6 +1,6 @@
 import '../widgets/koteka_photo_gallery.dart';
 import '../widgets/koteka_ad_slot.dart';
-import '../widgets/koteka_purchase_entry.dart';
+import 'koteka_relay_screen.dart';
 import 'package:flutter_marketplace_template/services/koteka_safety.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -682,14 +682,14 @@ class _PlaceScreenState extends State<PlaceScreen> {
                       if (!annonce.isService &&
                           !annonce.isRealEstate &&
                           annonce.isActive &&
+                          annonce.expiresAt?.isAfter(DateTime.now()) == true &&
                           annonce.price > 0 &&
                           context.read<IUserService>().getCurrentUserId()
                                   ?.isNotEmpty ==
                               true)
-                        KotekaPurchaseEntry(
+                        KotekaCashPickupEntry(
+                          key: ValueKey(annonce.id),
                           listingId: annonce.id,
-                          availableOptions: const [],
-                          onRequest: null,
                         ),
                     ],
                   ],

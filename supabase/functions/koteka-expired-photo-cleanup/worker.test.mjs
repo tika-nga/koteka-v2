@@ -35,7 +35,8 @@ test("only one exact reserved object path is deleted, then metadata is checked",
       return Response.json([{ id, token, path }]);
     }
     if (opts.method === "DELETE") {
-      assert.equal(url, origin + "/storage/v1/object/annonces/" + path);
+      assert.equal(url, origin + "/storage/v1/object/annonces");
+      assert.deepEqual(JSON.parse(opts.body), { prefixes: [path] });
       return new Response(null, { status: 204 });
     }
     assert.ok(url.endsWith("/koteka_finish_expired_photo"));

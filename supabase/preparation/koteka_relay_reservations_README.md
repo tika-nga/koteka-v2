@@ -44,9 +44,7 @@ séparément par un processus à définir.
 Un workflow PostgreSQL 17 jetable lance un schéma synthétique reproduisant
 les colonnes nécessaires d'annonces, puis les vérifications de droits,
 adresses, transitions, idempotence et remise. Aucun accès à Supabase hébergé.
-Le fixture ne doit **jamais** être appliqué à une base réelle. Flutter inclut
-une proposition d'écran administrateur avec actions selon l'état, non liée
-au parcours navigation/application ni aux RPC.
+Le fixture ne doit **jamais** être appliqué à une base réelle. Flutter inclut désormais un parcours retrait en espèces et une page Mes réservations reliés aux RPC. L'entrée reste cachée sans point actif retourné par le serveur. Les actions vendeur et agent sont contrôlées côté serveur ; le blocage de l'adresse avant acceptation reste obligatoire. La préparation n'est pas encore déployée en production.
 
 ## Avant activation
 1. Examiner et adapter ce SQL aux contraintes et politiques complètes du
@@ -60,6 +58,5 @@ au parcours navigation/application ni aux RPC.
    l'ouverture autorisée, sans les commettre dans Git. Attribuer les agents.
 4. Mettre à jour la politique de confidentialité et les conditions du relais
    (rétention, identité, responsabilités, vérification, sécurité physique).
-5. Relier la navigation et les pages à ces RPC après validation et
-   confirmation des changements en production. Conserver les paiements
+5. Tester les pages reliées aux RPC avec des sessions réelles dans le projet isolé avant toute activation en production. Conserver les paiements
    désactivés tant qu'aucun système conforme n'est connecté.

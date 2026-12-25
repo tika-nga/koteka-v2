@@ -6,13 +6,14 @@ Cette branche est une préparation, pas un déploiement.
 
 ## Périmètre
 - Dépôt, recherche, favoris, conversation et gestion des annonces gratuits, y compris Immobilier (Location/Vente, maison, appartement, parcelle en vente avec largeur et longueur).
-- Publicités, promotion à 10 000 FC, paiement, livraison et réservation du point relais restent inactifs au lancement. Ne pas configurer d'adresse réelle de relais ni de prestataire de paiement.
+- Publicités, promotion à 10 000 FC, paiement en ligne et livraison restent inactifs au lancement. Le point relais est envisagé en pilote de remise en espèces directement au vendeur, conditionné à la validation serveur, aux horaires, à un agent identifié et aux conditions d'utilisation approuvées. L'adresse précise n'est jamais publiée ni versionnée.
 - Pas de notifications WhatsApp tant que le numéro et les consentements ne sont pas configurés. Ne pas présenter ces fonctionnalités comme disponibles.
 
 ## Contrôles bloquants avant diffusion
 - [ ] Analyse Flutter, tests unitaires/widgets, worker Node simulé, compilation debug du commit candidat.
-- [ ] Vérifier les migrations de rétention des conversations, cycle de vie des annonces (6, 7 ou 8 mois selon famille) et file de nettoyage Storage. Test Storage réel isolé : supprimer uniquement les objets synthétiques autorisés ; contrôler une seconde référence et les droits. Ne jamais vider un bucket de production pour ce test.
-- [ ] Confirmer l'état de production, la compatibilité des anciens clients, le plan de retour arrière, les migrations et le lancement des tâches autorisées avant diffusion du client qui ne supprime plus lui-même les photos. Ne pas activer les rappels externes ni le relais.
+- [x] Test Storage réel isolé : deux fichiers synthétiques retirés seulement sans référence, correction du worker vers l'API remove de Storage. Aucun effacement de production.
+- [ ] Vérifier les migrations de rétention des conversations, cycle de vie des annonces et file de nettoyage Storage dans le contexte de production avant diffusion.
+- [ ] Confirmer l'état de production, la compatibilité des anciens clients, le plan de retour arrière, les migrations et le lancement des tâches autorisées avant diffusion du client qui ne supprime plus lui-même les photos. Ne pas activer les rappels externes. Le relais ne peut être activé qu'après validation du parcours complet, affectation d'un agent, horaires et publication des conditions.
 - [ ] Vérifier la politique de confidentialité et les fonctions de signalement, blocage et suppression de compte sur le candidat.
 - [ ] Après contrôles du code, intégrer le candidat dans main (pas de changement de clé ni de package). Lancer manuellement **Build Koteka Release** sur main, dans l'environnement de signature protégé existant.
 - [ ] Vérifier APK/AAB, signature d'origine, ID Android com.mpitsol.randki, versionCode 9, API 36, bibliothèques 16 Ko et sommes SHA-256. Ne pas redistribuer de build debug.

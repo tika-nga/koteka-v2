@@ -24,7 +24,7 @@ Sécurité :
   Storage. Seul un condensat SHA-256 est conservé dans la liste des
   chemins retirés. Les reçus de suppression terminée sont purgés au-delà
   de 30 jours. Les échecs et cas à revoir restent disponibles.
-- Uniquement l'API Storage DELETE d'un objet précis, jamais suppression
+- Uniquement l'API Storage remove avec un seul chemin précis, jamais suppression
   SQL de storage.objects ou vidage de bucket depuis le worker.
 - RPC uniquement via service_role, invocation POST par secret dédié et
   activation explicite de KOTEKA_PHOTO_CLEANUP_ENABLED=true. Pas de clé
@@ -38,7 +38,7 @@ isolé et vide, sans créer/modifier d'objet Storage. Les quatre tests Node
 du worker utilisent un faux fetch sans accès réseau. Ils vérifient le
 blocage des appels non autorisés, le chemin exact, le rejet des chemins
 malformés et la vérification d'une suppression malgré un délai réseau.
-Ces tests ne remplacent pas un essai d'upload/suppression réel via Storage.
+Le 25/12/2026, la suppression réelle a été testée dans le projet isolé avec deux photos synthétiques : le premier appel a révélé que le DELETE par URL d'objet ne supprimait pas le fichier dans cet environnement. Correction : API Storage remove, DELETE /object/annonces avec `prefixes` contenant exactement un chemin réservé. Le worker a confirmé la suppression de la photo orpheline, conservé la photo encore référencée, puis supprimé cette dernière après retrait de sa dernière annonce. Compteurs finaux : zéro photo et zéro annonce, compte fictif conservé. Le point d'accès de test a été neutralisé (HTTP 410). Aucun changement en production.
 
 ## Ordre de mise en service
 1. Finaliser les migrations et le client compatible. Ne pas distribuer
