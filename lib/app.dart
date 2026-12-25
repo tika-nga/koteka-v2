@@ -14,6 +14,7 @@ import 'package:flutter_marketplace_template/services/favorite_places_service.da
 import 'package:flutter_marketplace_template/services/user_service.dart';
 import 'package:flutter_marketplace_template/theme/app_theme.dart';
 import 'package:flutter_marketplace_template/widgets/koteka_ad_slot.dart';
+import 'package:flutter_marketplace_template/widgets/koteka_relay_alerts.dart';
 import 'package:flutter_marketplace_template/view_models/auth_view_model.dart';
 import 'package:flutter_marketplace_template/view_models/chat_view_model.dart';
 import 'package:flutter_marketplace_template/view_models/chats_list_view_model.dart';
@@ -23,6 +24,8 @@ import 'package:flutter_marketplace_template/view_models/profile_view_model.dart
 
 final GlobalKey<NavigatorState> navigatorKey =
     GlobalKey<NavigatorState>();
+
+final GlobalKey<ScaffoldMessengerState> relayMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
 class MyApp extends StatefulWidget {
   const MyApp({
@@ -118,9 +121,14 @@ class _MyAppState extends State<MyApp> {
       ],
       child: MaterialApp(
         builder: (context, child) => KotekaAdvertisingScope(
-          child: child ?? const SizedBox.shrink(),
+          child: KotekaRelayAlerts(
+            messengerKey: relayMessengerKey,
+            navigatorKey: navigatorKey,
+            child: child ?? const SizedBox.shrink(),
+          ),
         ),
         navigatorKey: navigatorKey,
+        scaffoldMessengerKey: relayMessengerKey,
         title: 'Koteka',
         debugShowCheckedModeBanner: false,
 
