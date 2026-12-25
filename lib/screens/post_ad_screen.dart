@@ -10,6 +10,8 @@ import 'package:latlong2/latlong.dart';
 import 'location_picker_screen.dart';
 import '../services/geocoding_service.dart';
 import '../models/annonce_photos.dart';
+import '../models/koteka_property.dart';
+import '../widgets/koteka_property_form.dart';
 import '../widgets/koteka_photo_gallery.dart';
 import '../widgets/annonce_photo_slots.dart';
 import '../widgets/koteka_promotion_offer.dart';
@@ -87,6 +89,7 @@ class _PostAdScreenState extends State<PostAdScreen> {
   String? _selectedSeatCount;
 
   String _pricingType = 'Prix fixe';
+  KotekaPropertyDetails _propertyDetails = const KotekaPropertyDetails();
 
   final Map<String, List<String>> _categoriesParFamille = {
     'Véhicules': [
@@ -117,6 +120,7 @@ class _PostAdScreenState extends State<PostAdScreen> {
     ],
     'Électroménager': ['Électroménager'],
     'Maison / Ndaku': ['Table', 'Armoire', 'Chaise', 'Lit', 'Matelas'],
+    kotekaRealEstateFamily: kotekaRealEstateTransactions,
     'Matériel chantier': ['Machines', 'Outillage'],
     'Prestations de services': [
       'Bâtiment / Construction',
@@ -1030,6 +1034,8 @@ class _PostAdScreenState extends State<PostAdScreen> {
   ];
 
   bool get _isService => _selectedFamily == 'Prestations de services';
+  bool get _isRealEstate => _selectedFamily == kotekaRealEstateFamily;
+  bool get _isRental => isKotekaRental(_selectedFamily ?? '', _selectedCategory ?? '');
 
   bool get _isCar => _selectedCategory == 'Voitures';
   bool get _isTruck => _selectedCategory == 'Camions';
@@ -1200,6 +1206,15 @@ class _PostAdScreenState extends State<PostAdScreen> {
   }
 
   List<Widget> _specificFields() {
+    if (_isRealEstate && _selectedCategory != null) {
+      return [
+        KotekaPropertyForm(
+          key: ValueKey(_selectedCategory),
+          details: _propertyDetails,
+          onChanged: (details) => setState(() => _propertyDetails = details),
+        ),
+      ];
+    }
     if (_isCar) {
       final models =
           _selectedCarBrand == null
@@ -1515,6 +1530,7 @@ class _PostAdScreenState extends State<PostAdScreen> {
   }
 
   void _resetSpecificFields() {
+    _propertyDetails = const KotekaPropertyDetails();
     _brandController.clear();
     _modelController.clear();
     _yearController.clear();
@@ -1537,6 +1553,13 @@ class _PostAdScreenState extends State<PostAdScreen> {
   }
 
   bool _validateSpecificFields() {
+    if (_isRealEstate) {
+      if (!_propertyDetails.isValid) {
+        _showMessage('Veuillez compléter les caractéristiques du logement et vérifier la surface.');
+        return false;
+      }
+      return true;
+    }
     if (_isCar) {
       if (_selectedCarBrand == null || _selectedCarModel == null) {
         _showMessage('Veuillez choisir la marque et le modèle.');
@@ -1713,7 +1736,8 @@ class _PostAdScreenState extends State<PostAdScreen> {
         return;
       }
     } else {
-      if (int.tryParse(_priceController.text.trim()) == null) {
+      final enteredPrice = int.tryParse(_priceController.text.trim());
+      if (enteredPrice == null || (_isRealEstate && enteredPrice <= 0)) {
         _showMessage('Veuillez saisir un prix valide.');
         return;
       }
@@ -1728,10 +1752,14 @@ class _PostAdScreenState extends State<PostAdScreen> {
       return;
     }
 
-    if (description.isEmpty) {
+    if (description.isEmpty && !_isRealEstate) {
       _showMessage('Veuillez ajouter une description.');
       return;
     }
+
+    final completeDescription = _isRealEstate
+        ? _propertyDetails.buildDescription(description)
+        : description;
 
     final price =
         _isService && _pricingType == 'Sur devis'
@@ -1749,7 +1777,7 @@ class _PostAdScreenState extends State<PostAdScreen> {
               district: _selectedCommune!,
               neighborhood: _neighborhoodController.text.trim(),
               address: _addressController.text.trim(),
-              description: description,
+              description: completeDescription,
               family: _selectedFamily!,
               category:
                   _selectedFamily == 'Autres' ? 'Autres' : _selectedCategory!,
@@ -1760,7 +1788,9 @@ class _PostAdScreenState extends State<PostAdScreen> {
               fuelType: _selectedFuel ?? '',
               mileage: int.tryParse(_mileageController.text.trim()),
               itemCondition: _selectedCondition ?? '',
-              itemType: _selectedItemType ?? '',
+              itemType: _isRealEstate
+                  ? _propertyDetails.propertyType
+                  : _selectedItemType ?? '',
               compatibleConsole: _selectedConsole ?? '',
               usageHours: int.tryParse(_usageHoursController.text.trim()),
               consoleName: _consoleNameController.text.trim(),
@@ -1803,7 +1833,7 @@ class _PostAdScreenState extends State<PostAdScreen> {
           _textField(
             controller: _titleController,
             label: 'Titre de l’annonce',
-            hint: 'Ex : iPhone 13, Toyota Corolla, Canapé...',
+            hint: 'Ex : iPhone 13, Toyota Corolla, Appartement...',
           ),
 
           _space(),
@@ -1840,6 +1870,7 @@ class _PostAdScreenState extends State<PostAdScreen> {
           // SOUS-CATÉGORIE
           // ==================================================
           DropdownButtonFormField<String>(
+            key: ValueKey(_selectedFamily),
             value: _selectedCategory,
             isExpanded: true,
             decoration: _decoration(label: 'Sous-catégorie'),
@@ -1969,8 +2000,8 @@ class _PostAdScreenState extends State<PostAdScreen> {
           if (!_isService) ...[
             _textField(
               controller: _priceController,
-              label: 'Prix',
-              hint: 'Prix en FC',
+              label: _isRental ? 'Loyer mensuel' : 'Prix',
+              hint: _isRental ? 'Loyer en FC / mois' : 'Prix en FC',
               number: true,
             ),
             _space(),
@@ -1984,7 +2015,8 @@ class _PostAdScreenState extends State<PostAdScreen> {
             maxLines: 5,
             decoration: _decoration(
               label:
-                  _isService ? 'Description de la prestation' : 'Description',
+                  _isService ? 'Description de la prestation' :
+                      _isRealEstate ? 'Informations complémentaires (facultatif)' : 'Description',
             ),
           ),
 
@@ -2324,7 +2356,8 @@ class _ReviewAdScreenState extends State<ReviewAdScreen> {
       return 'Sur devis';
     }
 
-    return '${widget.price} FC';
+    final suffix = isKotekaRental(widget.family, widget.category) ? ' / mois' : '';
+    return '${widget.price} FC$suffix';
   }
 
   Future<void> _publishAd() async {
@@ -2558,7 +2591,8 @@ class _ReviewAdScreenState extends State<ReviewAdScreen> {
             if (widget.seatCount != null)
               _row('Nombre de places', widget.seatCount.toString()),
 
-            if (widget.itemType.isNotEmpty) _row('Type', widget.itemType),
+            if (widget.itemType.isNotEmpty && !isKotekaRealEstate(widget.family))
+              _row('Type', widget.itemType),
 
             if (widget.compatibleConsole.isNotEmpty)
               _row('Console compatible', widget.compatibleConsole),

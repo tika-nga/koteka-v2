@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - reservations-relais-admin
+      - immobilier-location-vente
     paths:
       - 'supabase/preparation/koteka_relay_reservations.sql'
       - 'supabase/preparation/test_koteka_relay_reservations.sql'

@@ -12,6 +12,7 @@ on:
       - promotion-annonces-30-jours
       - achat-relais-livraison
       - reservations-relais-admin
+      - immobilier-location-vente
   workflow_dispatch:
 
 permissions:

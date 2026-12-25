@@ -549,9 +549,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              annonce.category.isNotEmpty
-                                  ? annonce.category
-                                  : annonce.family,
+                              annonce.categoryLabel,
                               style: const TextStyle(
                                 fontFamily: 'Mplus1p',
                                 fontSize: 16,
@@ -589,7 +587,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
                       ),
                     ],
 
-                    if (!annonce.isService)
+                    if (!annonce.isService && !annonce.isRealEstate)
                       _buildCharacteristics(),
 
                     if (annonce.isService)
@@ -682,6 +680,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
                         ),
                       ),
                       if (!annonce.isService &&
+                          !annonce.isRealEstate &&
                           annonce.isActive &&
                           annonce.price > 0 &&
                           context.read<IUserService>().getCurrentUserId()
