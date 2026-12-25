@@ -24,6 +24,47 @@ possible, avec les mêmes limites de photos et exigences de modération.
 6. Revenir automatiquement à la présentation normale à l'expiration.
    Aucun montant supplémentaire demandé sans consentement.
 
+## Choix des moyens de paiement validé par le porteur de projet
+
+Pour la RDC, trois portefeuilles Mobile Money retenus pour les encaissements
+Koteka (promotion d'annonce, espaces publicitaires et futurs services payants) :
+
+- Orange Money ;
+- M-Pesa (Vodacom) ;
+- Airtel Money.
+
+Le choix du prestataire technique est encore ouvert. Privilégier une API
+marchande unique, en CDF, capable de gérer les trois opérateurs, de fournir
+un environnement de test, une notification authentifiable ou une vérification
+serveur du statut, des références uniques, des remboursements et un historique.
+Candidats à examiner : Nomba (https://nomba.com/drc/checkout),
+PayPay RDC (https://cd-paypay.com/developers), Moko Afrika
+(https://docs.gofreshpay.com/). Confirmer l'habilitation, l'éligibilité du
+porteur de projet/entrepreneur, les documents requis, les frais effectifs
+et les modalités de reversement avant tout engagement.
+
+### Parcours de paiement prévu, pour un canal autorisé
+
+1. Afficher l'offre et son montant exact : 10 000 CDF pour 30 jours.
+2. Permettre le choix de l'un des trois opérateurs selon leur disponibilité.
+3. Demander le numéro de paiement seulement si le prestataire l'exige.
+   La validation (PIN, code, approbation) se déroule chez l'opérateur ou le
+   prestataire ; Koteka ne demande ni ne stocke le code secret du portefeuille.
+4. Créer la commande et la transaction côté serveur, sans clé secrète dans l'APK.
+   Contrôler une confirmation authentique et vérifier le montant, la devise,
+   la référence, le propriétaire et l'état final avant de lancer la promotion.
+5. Afficher reçu/statut. En attente, refus, annulation ou panne, conserver
+   l'accès gratuit, permettre de reprendre sans double débit et ne pas
+   attribuer la promotion sur la base d'une capture d'écran.
+
+APK direct : prévoir ces moyens de paiement lorsque le marchand et les
+tests sont validés. Version Google Play : maintenir les choix externes masqués
+tant que leur autorisation n'est pas établie. Si la facturation Play est
+requise pour la mise en avant, n'activer que la méthode conforme, sans lien
+externe de contournement. Les deux canaux utilisent le même compte Koteka et
+les droits d'annonce côté serveur, pas des bases d'annonces séparées.
+Aucun prestataire n'est contractualisé ni intégré pour l'instant.
+
 ## Préparation actuelle
 
 Le nouveau composant est placé dans l'écran de vérification, mais reste

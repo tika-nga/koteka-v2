@@ -1626,7 +1626,7 @@ Center(
                 Expanded(
                   child: ConstrainedBox(
                     constraints:
-                        const BoxConstraints(
+                        BoxConstraints(
                       minHeight: imageExtent,
                     ),
                     child: Column(
