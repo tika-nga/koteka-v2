@@ -13,6 +13,7 @@ on:
       - achat-relais-livraison
       - reservations-relais-admin
       - immobilier-location-vente
+      - lancement-gratuit-2026-12-31
   workflow_dispatch:
 
 permissions:
