@@ -5,6 +5,8 @@ on:
     branches:
       - reservations-relais-admin
       - immobilier-location-vente
+      - lancement-gratuit-2026-12-31
+      - main
     paths:
       - 'supabase/preparation/koteka_relay_reservations.sql'
       - 'supabase/preparation/test_koteka_relay_reservations.sql'
