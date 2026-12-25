@@ -1,4 +1,5 @@
 import '../widgets/koteka_photo_gallery.dart';
+import '../widgets/koteka_ad_slot.dart';
 import 'package:flutter_marketplace_template/services/koteka_safety.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -684,6 +685,12 @@ class _PlaceScreenState extends State<PlaceScreen> {
                 ),
               ),
             ),
+
+            if (!_isOwnAnnonce)
+              const KotekaAdSlot(
+                placement: KotekaAdPlacement.listingDetail,
+                outerPadding: EdgeInsets.fromLTRB(16, 10, 16, 0),
+              ),
 
             const SizedBox(height: 30),
           ],
