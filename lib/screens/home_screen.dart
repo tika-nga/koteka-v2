@@ -4,6 +4,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:flutter_marketplace_template/models/annonce.dart';
+import 'package:flutter_marketplace_template/models/koteka_promotion.dart';
 import 'package:flutter_marketplace_template/screens/place_screen.dart';
 import 'package:flutter_marketplace_template/views/components/filter_buttons.dart';
 import 'package:flutter_marketplace_template/adapters/app_bar.dart';
@@ -795,6 +796,16 @@ class _HomeScreenState extends State<HomeScreen> {
         });
     }
 
+    if (kotekaSponsoredSearchEnabled && _selectedSort == 'recent') {
+      final now = DateTime.now();
+      return prioritizeSponsoredResults(
+        result,
+        isSponsored: (row) => isKotekaPromotionVisible(
+          Annonce.fromJson(row),
+          now: now,
+        ),
+      );
+    }
     return result;
   }
 
@@ -1534,6 +1545,11 @@ Center(
 
     final imageUrl =
         annonceModel.imageUrl;
+    final sponsored = isKotekaPromotionVisible(
+      annonceModel,
+      now: DateTime.now(),
+    );
+    final imageExtent = sponsored ? 136.0 : 112.0;
 
     final distance =
         _selectedDistanceKm == null
@@ -1557,8 +1573,12 @@ Center(
             Colors.black.withValues(
           alpha: 0.12,
         ),
-        borderRadius:
-            BorderRadius.circular(14),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: sponsored
+              ? BorderSide(color: Colors.orange.shade700, width: 1.8)
+              : BorderSide.none,
+        ),
         clipBehavior:
             Clip.antiAlias,
         child: InkWell(
@@ -1586,8 +1606,8 @@ Center(
                       imageUrl.isNotEmpty
                           ? Image.network(
                               imageUrl,
-                              width: 112,
-                              height: 112,
+                              width: imageExtent,
+                              height: imageExtent,
                               fit:
                                   BoxFit.cover,
                               errorBuilder: (
@@ -1595,10 +1615,10 @@ Center(
                                 error,
                                 stackTrace,
                               ) {
-                                return _imagePlaceholder();
+                                return _imagePlaceholder(size: imageExtent);
                               },
                             )
-                          : _imagePlaceholder(),
+                          : _imagePlaceholder(size: imageExtent),
                 ),
 
                 const SizedBox(width: 12),
@@ -1607,13 +1627,34 @@ Center(
                   child: ConstrainedBox(
                     constraints:
                         const BoxConstraints(
-                      minHeight: 112,
+                      minHeight: imageExtent,
                     ),
                     child: Column(
                       crossAxisAlignment:
                           CrossAxisAlignment
                               .start,
                       children: [
+                        if (sponsored) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.orange.shade50,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'Sponsorisé',
+                              style: TextStyle(
+                                color: Colors.brown.shade900,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                        ],
                         Text(
                           title,
                           maxLines: 2,
@@ -1765,10 +1806,10 @@ Center(
     );
   }
 
-  Widget _imagePlaceholder() {
+  Widget _imagePlaceholder({required double size}) {
     return Container(
-      width: 112,
-      height: 112,
+      width: size,
+      height: size,
       color:
           Colors.grey.shade200,
       alignment:
