@@ -4,7 +4,7 @@
 Le nouveau fichier `koteka_relay_reservations.sql` est une préparation SQL
 non appliquée à Supabase. Il ne contient pas l'adresse réelle ni de données
 clients, ne modifie pas les annonces existantes et ne débite rien.
-Il ne gère que le retrait en espèces payé **directement au vendeur**.
+Il ne gère que le retrait en espèces payé **directement au vendeur**. Les frais séparés du relais sont de 4 000 FC : 2 000 FC à la charge de l'acheteur et 2 000 FC à la charge du vendeur, à régler sur place à l'agent. Appliquer également `koteka_relay_cash_fee.sql` avant activation. Aucune somme n'est débitée en ligne ; le prix de vente n'est pas conservé par Koteka. Aucun statut de remise ne constitue une preuve de règlement des frais.
 Les moyens Mobile Money et la livraison seront des parcours séparés, validés
 avant activation. Aucun compte de personnel n'est attribué et aucun relais
 n'est activé par ce fichier.
@@ -50,8 +50,7 @@ Le fixture ne doit **jamais** être appliqué à une base réelle. Flutter inclu
 1. Examiner et adapter ce SQL aux contraintes et politiques complètes du
    projet de test Supabase, faire vérifier RLS et fonctions/advisors,
    puis tester les RPC avec de vrais JWT de comptes de test.
-2. Prévoir capacité et créneaux, horaires, présence des agents, frais de
-   service et informations d'annulation. Le pilote ne contrôle pas encore la
+2. Prévoir capacité et créneaux, horaires, présence des agents, conditions de perception des frais et informations d'annulation. Le pilote ne contrôle pas encore la
    capacité par créneau ni la résolution manuelle de litige ; les prévoir.
 3. Protéger l'administration et la configuration en accès privilégié ;
    ajouter le relais et son adresse dans la table privée seulement à

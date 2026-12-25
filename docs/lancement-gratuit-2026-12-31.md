@@ -6,7 +6,7 @@ Cette branche est une préparation, pas un déploiement.
 
 ## Périmètre
 - Dépôt, recherche, favoris, conversation et gestion des annonces gratuits, y compris Immobilier (Location/Vente, maison, appartement, parcelle en vente avec largeur et longueur).
-- Publicités, promotion à 10 000 FC, paiement en ligne et livraison restent inactifs au lancement. Le point relais est envisagé en pilote de remise en espèces directement au vendeur, conditionné à la validation serveur, aux horaires, à un agent identifié et aux conditions d'utilisation approuvées. L'adresse précise n'est jamais publiée ni versionnée.
+- Publicités, promotion à 10 000 FC, paiement en ligne et livraison restent inactifs au lancement. Le point relais est envisagé en pilote de remise en espèces directement au vendeur, conditionné à la validation serveur, aux horaires, à un agent identifié et aux conditions d'utilisation approuvées. Frais sur place : 2 000 FC acheteur, 2 000 FC vendeur, séparément du prix de vente. Appliquer la migration des frais avant l'ouverture. L'adresse précise n'est jamais publiée ni versionnée.
 - Pas de notifications WhatsApp tant que le numéro et les consentements ne sont pas configurés. Ne pas présenter ces fonctionnalités comme disponibles.
 
 ## Contrôles bloquants avant diffusion

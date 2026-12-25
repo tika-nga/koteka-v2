@@ -9,6 +9,7 @@ on:
       - main
     paths:
       - 'supabase/preparation/koteka_relay_reservations.sql'
+      - 'supabase/preparation/koteka_relay_cash_fee.sql'
       - 'supabase/preparation/test_koteka_relay_reservations.sql'
       - 'supabase/preparation/fixtures/relay_reservation_schema.sql'
       - '.github/workflows/relay-reservation-sql.yml'
@@ -53,4 +54,5 @@ jobs:
           psql -v ON_ERROR_STOP=1 \
             -f supabase/preparation/fixtures/relay_reservation_schema.sql \
             -f supabase/preparation/koteka_relay_reservations.sql \
+            -f supabase/preparation/koteka_relay_cash_fee.sql \
             -f supabase/preparation/test_koteka_relay_reservations.sql

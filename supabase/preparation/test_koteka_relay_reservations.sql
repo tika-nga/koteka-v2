@@ -42,7 +42,7 @@ end $$;
 select set_config('request.jwt.claims','{"sub":"10000000-0000-0000-0000-000000000002","is_anonymous":false}',true);
 do $$ declare list jsonb; begin
   list:=public.koteka_available_relays();
-  if jsonb_array_length(list)<>2 or list::text like '%ADRESSE FICTIVE%' then
+  if jsonb_array_length(list)<>2 or list::text like '%ADRESSE FICTIVE%' or list->0->>'buyer_fee_cdf'<>'2000' or list->0->>'seller_fee_cdf'<>'2000' then
     raise exception 'Public relay list exposed address or inactive relay';
   end if;
   begin
@@ -100,7 +100,7 @@ do $$ declare r jsonb; r2 jsonb; rid uuid; begin
   r:=public.koteka_request_cash_pickup(11,'20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001');
   r2:=public.koteka_request_cash_pickup(11,'20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000001');
   rid:=(r->>'id')::uuid;
-  if r<>r2 or r->>'status'<>'requested' or r->>'price_cdf'<>'20000' then
+  if r<>r2 or r->>'status'<>'requested' or r->>'price_cdf'<>'20000' or r->>'buyer_fee_cdf'<>'2000' or r->>'seller_fee_cdf'<>'2000' then
     raise exception 'Request/idempotency incorrect';
   end if;
   perform set_config('test.reservation',rid::text,true);

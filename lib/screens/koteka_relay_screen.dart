@@ -5,7 +5,10 @@ String _label(RelayRow row) =>
     [row['label'], row['commune']].whereType<String>().join(' · ');
 const _cashNotice =
     'Règlement en espèces directement au vendeur après vérification de l’article. '
-    'Aucun paiement en ligne, aucun dépôt d’argent auprès de Koteka.';
+    'Aucun paiement en ligne, aucun dépôt du prix de vente auprès de Koteka.';
+const _feeNotice = 'Frais de service au relais : 4 000 FC au total, soit 2 000 FC par personne, à régler sur place à l’agent. Le prix du bien est séparé.';
+
+bool _hasPilotFees(RelayRow row) => row['buyer_fee_cdf'] == 2000 && row['seller_fee_cdf'] == 2000;
 
 /// Availability is fetched from the server. Missing/inactive backend hides
 /// the action; no address is fetched before an accepted reservation.
@@ -26,7 +29,7 @@ class _KotekaCashPickupEntryState extends State<KotekaCashPickupEntry> {
 
   Future<List<RelayRow>> _load() async {
     if (_actor == null) return [];
-    try { return await _api.points(); } catch (_) { return []; }
+    try { return (await _api.points()).where(_hasPilotFees).toList(); } catch (_) { return []; }
   }
 
   Future<void> _reserve(List<RelayRow> points) async {
@@ -41,6 +44,8 @@ class _KotekaCashPickupEntryState extends State<KotekaCashPickupEntry> {
             Text('Choisir un point relais', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
             const Text(_cashNotice),
+            const SizedBox(height: 8),
+            const Text(_feeNotice),
             const SizedBox(height: 8),
             const Text('L’adresse est communiquée uniquement après acceptation de la demande.'),
             for (final point in points)
@@ -60,7 +65,7 @@ class _KotekaCashPickupEntryState extends State<KotekaCashPickupEntry> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Demander un retrait au relais ?'),
-        content: Text('${_label(relay)}\n\n$_cashNotice\n\nLe vendeur doit accepter et un rendez-vous sera programmé.'),
+        content: Text('${_label(relay)}\n\n$_cashNotice\n\n$_feeNotice\n\nLe vendeur doit accepter et un rendez-vous sera programmé.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Envoyer la demande')),
@@ -121,7 +126,7 @@ class _KotekaRelayMenuEntryState extends State<KotekaRelayMenuEntry> {
   Future<bool> _load() async {
     if (_actor == null) return false;
     try {
-      if ((await _api.points()).isNotEmpty) return true;
+      if ((await _api.points()).any(_hasPilotFees)) return true;
       return (await _api.reservations()).isNotEmpty;
     } catch (_) { return false; }
   }
@@ -266,6 +271,10 @@ class _KotekaRelayReservationsScreenState extends State<KotekaRelayReservationsS
             Text('Annonce n° ${row['listing_id']}', style: Theme.of(context).textTheme.titleMedium),
             Text(relayStatusLabels[status] ?? 'Statut inconnu'),
             Text('Prix du bien : ${row['price_cdf']} FC'),
+            if (_hasPilotFees(row)) ...[
+              const Text('Frais acheteur : 2 000 FC · frais vendeur : 2 000 FC'),
+              if (row['buyer_id'] == _actor) Text('Total acheteur : ${(row['price_cdf'] as num) + 2000} FC (dont 2 000 FC de service)'),
+            ],
             if (local != null) Text('Rendez-vous à Kinshasa : ${MaterialLocalizations.of(context).formatShortDate(local)} · ${MaterialLocalizations.of(context).formatTimeOfDay(TimeOfDay.fromDateTime(local))}'),
             if (status == 'scheduled') Text('Remise confirmée : ${(row['buyer_confirmed_at'] != null ? 1 : 0) + (row['seller_confirmed_at'] != null ? 1 : 0)}/2'),
             if (status == 'accepted' || status == 'scheduled')
@@ -305,6 +314,8 @@ class _KotekaRelayReservationsScreenState extends State<KotekaRelayReservationsS
             padding: const EdgeInsets.all(16),
             children: [
               const Text(_cashNotice),
+              const SizedBox(height: 8),
+              const Text(_feeNotice),
               const SizedBox(height: 12),
               if (rows.isEmpty) const Text('Aucune réservation'),
               for (final row in rows) _card(row),
