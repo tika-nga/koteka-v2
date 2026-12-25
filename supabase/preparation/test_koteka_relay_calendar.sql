@@ -1,0 +1,57 @@
+begin;
+do $calendar$
+declare buyer uuid:=gen_random_uuid(); seller uuid:=gen_random_uuid(); agent uuid:=gen_random_uuid(); outsider uuid:=gen_random_uuid(); relay uuid:=gen_random_uuid(); key uuid:=gen_random_uuid(); rid uuid; r jsonb; msg uuid; slot timestamptz; day date; sunday date; a bigint:=910000201;
+begin
+ if exists(select 1 from public.annonces) or exists(select 1 from koteka_relay_private.relay_points) then raise exception 'Isolated empty test required';end if;
+ select d::date into day from generate_series((now() at time zone 'Africa/Kinshasa')::date+1,(now() at time zone 'Africa/Kinshasa')::date+7,'1 day'::interval) d where extract(isodow from d)<>7 order by d limit 1;
+ select d::date into sunday from generate_series(day,day+7,'1 day'::interval) d where extract(isodow from d)=7 limit 1;
+ insert into auth.users(id) values (buyer),(seller),(agent),(outsider);
+ insert into public.annonces(id,user_id,is_active,family,price,expires_at)
+ values(a,seller,true,'Autres','20000',now()+interval '1 month'),(a+1,seller,true,'Autres','15000',now()+interval '1 month');
+ insert into koteka_relay_private.relay_points(id,label,commune,private_address,is_active)
+ values(relay,'Relais fictif','Commune test','ADRESSE FICTIVE',true);
+ insert into koteka_relay_private.staff values(agent,relay);
+ perform set_config('request.jwt.claim.sub',buyer::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',buyer,'role','authenticated')::text,true);
+ execute 'set local role authenticated';
+ r:=public.koteka_relay_slots(relay,day);
+ if jsonb_array_length(r)<>19 or ((r->0->>'slot')::timestamptz at time zone 'Africa/Kinshasa')::time<>'08:30' or ((r->18->>'slot')::timestamptz at time zone 'Africa/Kinshasa')::time<>'17:30' then raise exception 'Incorrect opening hours';end if;
+ if jsonb_array_length(public.koteka_relay_slots(relay,sunday))<>0 then raise exception 'Sunday slot offered';end if;
+ slot:=(r->0->>'slot')::timestamptz;
+ begin perform public.koteka_request_cash_pickup(a,relay,gen_random_uuid(),slot-interval '30 minutes');raise exception 'Before opening accepted';exception when invalid_parameter_value then null;end;
+ begin perform public.koteka_request_cash_pickup(a,relay,gen_random_uuid(),(day+'18:00'::time) at time zone 'Africa/Kinshasa');raise exception 'After closing accepted';exception when invalid_parameter_value then null;end;
+ begin perform public.koteka_request_cash_pickup(a,relay,gen_random_uuid());raise exception 'Old unscheduled API executable';exception when insufficient_privilege then null;end;
+ r:=public.koteka_request_cash_pickup(a,relay,key,slot);
+ rid:=(r->>'id')::uuid;
+ if r->>'status'<>'requested' or r->>'buyer_fee_cdf'<>'2000' or r->>'seller_fee_cdf'<>'2000' then raise exception 'Incorrect fee or initial state';end if;
+ if jsonb_array_length(public.koteka_relay_slots(relay,day))<>18 then raise exception 'Held slot still offered';end if;
+ begin perform public.koteka_request_cash_pickup(a+1,relay,gen_random_uuid(),slot);raise exception 'Double booking allowed';exception when invalid_parameter_value then null;end;
+ if public.koteka_request_cash_pickup(a,relay,key,slot)->>'id'<>rid::text then raise exception 'Idempotence failed';end if;
+ begin perform public.koteka_relay_address(rid);raise exception 'Address disclosed before acceptance';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub',agent::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',agent,'role','authenticated')::text,true);
+ r:=public.koteka_relay_notifications();
+ if jsonb_array_length(r)<>1 or r->0->>'kind'<>'requested' or r::text like '%ADRESSE FICTIVE%' then raise exception 'Agent notification missing or leaks address';end if;
+ msg:=(r->0->>'id')::uuid;
+ begin perform public.koteka_relay_action(rid,'schedule',slot);raise exception 'Manual schedule allowed';exception when insufficient_privilege then null;end;
+ perform set_config('request.jwt.claim.sub',outsider::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',outsider,'role','authenticated')::text,true);
+ if jsonb_array_length(public.koteka_relay_notifications())<>0 or public.koteka_relay_mark_notification(msg) then raise exception 'Other account can see or mark agent notification';end if;
+ perform set_config('request.jwt.claim.sub',seller::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',seller,'role','authenticated')::text,true);
+ r:=public.koteka_relay_notifications();
+ if jsonb_array_length(r)<>1 or r->0->>'kind'<>'requested' then raise exception 'Seller notification missing';end if;
+ if public.koteka_relay_action(rid,'accept')->>'status'<>'scheduled' then raise exception 'Seller confirmation did not schedule';end if;
+ perform set_config('request.jwt.claim.sub',buyer::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',buyer,'role','authenticated')::text,true);
+ r:=public.koteka_relay_notifications();
+ if jsonb_array_length(r)<>1 or r->0->>'kind'<>'scheduled' then raise exception 'Buyer confirmation notification missing';end if;
+ if public.koteka_relay_address(rid)->>'address'<>'ADRESSE FICTIVE' then raise exception 'Confirmed buyer address missing';end if;
+ perform set_config('request.jwt.claim.sub',agent::text,true);
+ perform set_config('request.jwt.claims',jsonb_build_object('sub',agent,'role','authenticated')::text,true);
+ if jsonb_array_length(public.koteka_relay_notifications())<>2 or not public.koteka_relay_mark_notification(msg) then raise exception 'Agent confirm/read message missing';end if;
+ if not exists(select 1 from jsonb_array_elements(public.koteka_relay_notifications()) n where n->>'id'=msg::text and n->>'read_at' is not null) then raise exception 'Read marker not persisted';end if;
+ execute 'reset role';
+end $calendar$;
+select 'PASS: Monday-Saturday hours, exact slot reservation, fee, seller confirmation, agent notifications, private address, idempotency, role denial' as result;
+rollback;

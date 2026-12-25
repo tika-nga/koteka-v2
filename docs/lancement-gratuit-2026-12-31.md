@@ -22,3 +22,8 @@ Cette branche est une préparation, pas un déploiement.
 - [ ] Google Play : compte personnel en cours de vérification ; test fermé d'au moins 12 personnes inscrites 14 jours consécutifs puis demande d'accès à la production. Conserver la signature d'application compatible avec l'APK direct (clé originale lors de la configuration de Play App Signing) et ne pas réutiliser un versionCode déjà livré pour une nouvelle version.
 
 Aucune clé privée, compte de test, adresse de relais ni donnée utilisateur ne doit être ajouté au dépôt. Aucune suppression de données de production liée à cette checklist.
+
+## Rendez-vous au point relais
+- Ouvert du lundi au samedi 08:30–18:00 (Kinshasa), fermé le dimanche. Tranches de 30 minutes pour le pilote. Acheteur sélectionne un créneau, vendeur confirme, agent présent vérifie et clôture. L'adresse reste privée jusqu'à confirmation.
+- Messages internes persistants au vendeur et aux agents/responsables affectés à chaque demande ; confirmation à l'acheteur. Pas de push, SMS ou WhatsApp externe activé dans cette version.
+- Appliquer le calendrier après les migrations relais et frais, tester les accès et affecter les comptes de l'agent et du responsable. Valider les conditions, horaires et gestion des frais/annulations avant ouverture réelle.

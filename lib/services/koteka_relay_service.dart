@@ -9,7 +9,10 @@ abstract class KotekaRelayApi {
   String? get userId;
   Future<List<RelayRow>> points();
   Future<List<RelayRow>> reservations({int offset = 0});
-  Future<void> request(int listingId, String relayId, String key);
+  Future<List<DateTime>> slots(String relayId, DateTime kinshasaDay);
+  Future<List<RelayRow>> notifications();
+  Future<void> markNotification(String id);
+  Future<void> request(int listingId, String relayId, String key, DateTime slot);
   Future<void> action(String id, String action, {DateTime? slot});
   Future<RelayRow> address(String id);
 }
@@ -38,9 +41,22 @@ class SupabaseKotekaRelayApi implements KotekaRelayApi {
       _rows(await _rpc('koteka_list_relay_reservations',
           {'p_limit': 50, 'p_offset': offset}));
   @override
-  Future<void> request(int listingId, String relayId, String key) async {
+  Future<List<DateTime>> slots(String relayId, DateTime kinshasaDay) async {
+    final day = '${kinshasaDay.year.toString().padLeft(4,'0')}-${kinshasaDay.month.toString().padLeft(2,'0')}-${kinshasaDay.day.toString().padLeft(2,'0')}';
+    final rows = _rows(await _rpc('koteka_relay_slots', {'p_relay_id':relayId,'p_day':day}));
+    return rows.map((r)=>DateTime.parse(r['slot'] as String)).toList();
+  }
+  @override
+  Future<List<RelayRow>> notifications() async => _rows(await _rpc('koteka_relay_notifications'));
+  @override
+  Future<void> markNotification(String id) async {
+    await _rpc('koteka_relay_mark_notification', {'p_id':id});
+  }
+  @override
+  Future<void> request(int listingId, String relayId, String key, DateTime slot) async {
     await _rpc('koteka_request_cash_pickup', {
       'p_listing_id': listingId, 'p_relay_id': relayId, 'p_request_key': key,
+      'p_slot': slot.toUtc().toIso8601String(),
     });
   }
   @override
@@ -67,7 +83,8 @@ String newRelayRequestKey() {
 
 const relayStatusLabels = {
   'requested': 'En attente du vendeur',
-  'accepted': 'Acceptée — rendez-vous à programmer',
+  'accepted': 'Acceptée',
+  'expired': 'Demande expirée',
   'scheduled': 'Rendez-vous programmé',
   'completed': 'Remise terminée',
   'cancelled': 'Annulée',
@@ -84,13 +101,14 @@ List<String> relayActions(RelayRow row, String? actor, DateTime now) {
   // A nonparticipant listed by the restricted RPC is assigned staff.
   final staff = !buyer && !seller;
   final status = row['status'];
+  final deadline = DateTime.tryParse(row['request_expires_at']?.toString() ?? '');
+  if (status == 'requested' && deadline != null && !deadline.isAfter(now)) return [];
   final slot = DateTime.tryParse(row['scheduled_for']?.toString() ?? '');
   final due = slot != null && !slot.isAfter(now);
   final buyerConfirmed = row['buyer_confirmed_at'] != null;
   final sellerConfirmed = row['seller_confirmed_at'] != null;
   return [
     if (seller && status == 'requested') ...['accept', 'reject'],
-    if (staff && status == 'accepted') 'schedule',
     if (status == 'scheduled' && due && buyer && !buyerConfirmed) 'confirm_buyer',
     if (status == 'scheduled' && due && seller && !sellerConfirmed) 'confirm_seller',
     if (staff && status == 'scheduled' && buyerConfirmed && sellerConfirmed) 'complete',

@@ -7,16 +7,18 @@ void main() {
     expect(key, matches(RegExp(r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
     expect(newRelayRequestKey(), isNot(key));
   });
-  test('seller accepts, buyer cannot accept, staff schedules only after acceptance', () {
+  test('seller confirms the proposed appointment; staff does not schedule it', () {
     final now = DateTime.utc(2026,12,25);
     final row = <String,dynamic>{'buyer_id':'buyer','seller_id':'seller','status':'requested'};
     expect(relayActions(row,'buyer',now), ['cancel']);
     expect(relayActions(row,'seller',now), ['accept','reject','cancel']);
     expect(relayActions(row,'agent',now), ['cancel']);
     row['status']='accepted';
-    expect(relayActions(row,'agent',now), ['schedule','cancel']);
+    expect(relayActions(row,'agent',now), ['cancel']);
     expect(relayActions(row,'buyer',now), ['cancel']);
     expect(relayActions(row,null,now), isEmpty);
+    row['status']='requested'; row['request_expires_at']='2026-12-24T00:00:00Z';
+    expect(relayActions(row,'seller',now),isEmpty);
   });
   test('no early confirmation and no completion without both confirmations', () {
     final now = DateTime.utc(2026,12,25,11);
