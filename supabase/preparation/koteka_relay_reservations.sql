@@ -73,15 +73,32 @@ begin
 end;
 $$;
 
+-- Prevent blocked or suspended accounts from initiating or advancing pickups.
+create function koteka_relay_private.participants_allowed(a uuid,b uuid)
+returns boolean language sql stable security definer set search_path='' as $
+  select a is not null and b is not null
+   and not exists(select 1 from public.koteka_user_blocks x
+      where (x.blocker_id=a and x.blocked_id=b) or (x.blocker_id=b and x.blocked_id=a))
+   and not exists(select 1 from koteka_moderation.suspensions s
+      where s.user_id in(a,b) and (s.until_at is null or s.until_at>now()))
+$;
+
+-- An active relay also requires at least one authorized, non-suspended agent.
+create function koteka_relay_private.staff_available(p_id uuid)
+returns boolean language sql stable security definer set search_path='' as $
+  select exists(select 1 from koteka_relay_private.staff s
+    where s.relay_id=p_id and koteka_relay_private.participants_allowed(s.user_id,s.user_id))
+$;
+
 -- Private SECURITY DEFINER functions deliberately mediate table access.
 -- Each uses a validated authenticated identity, fixed search_path and no dynamic SQL.
 create function koteka_relay_private.available_relays() returns jsonb
 language plpgsql stable security definer set search_path = '' as $$
 begin
-  perform koteka_relay_private.actor();
+  if not koteka_relay_private.participants_allowed(koteka_relay_private.actor(),koteka_relay_private.actor()) then return '[]'::jsonb; end if;
   return coalesce((
     select jsonb_agg(jsonb_build_object('id',p.id,'label',p.label,'commune',p.commune) order by p.label)
-    from koteka_relay_private.relay_points p where p.is_active
+    from koteka_relay_private.relay_points p where p.is_active and koteka_relay_private.staff_available(p.id)
   ),'[]'::jsonb);
 end;
 $$;
@@ -108,7 +125,7 @@ begin
   end if;
   select * into listing from public.annonces a where a.id=p_listing_id for share;
   if not found or listing.user_id is null or listing.user_id=u or
-     not coalesce(listing.is_active,false) or listing.expires_at is null or
+     not coalesce(listing.is_active,false) or not koteka_relay_private.participants_allowed(u,listing.user_id) or listing.expires_at is null or
      listing.expires_at <= now() or nullif(btrim(listing.family),'') is null or
      lower(btrim(listing.family)) in ('prestations de services','immobilier') then
     raise exception 'Listing unavailable' using errcode='22023';
@@ -125,7 +142,7 @@ begin
     raise exception 'Invalid listing price' using errcode='22023';
   end if;
   if not exists (select 1 from koteka_relay_private.relay_points p
-    where p.id=p_relay_id and p.is_active) then
+    where p.id=p_relay_id and p.is_active and koteka_relay_private.staff_available(p.id)) then
     raise exception 'Relay unavailable' using errcode='22023';
   end if;
   insert into koteka_relay_private.reservations
@@ -185,6 +202,11 @@ begin
     where s.user_id=u and s.relay_id=r.relay_id);
   if not (buyer or seller or agent) then
     raise exception 'Reservation unavailable' using errcode='42501';
+  end if;
+  if p_action in ('accept','schedule','confirm_buyer','confirm_seller','complete') and
+     (not koteka_relay_private.participants_allowed(r.buyer_id,r.seller_id) or
+      not koteka_relay_private.participants_allowed(u,u)) then
+    raise exception 'Action not allowed' using errcode='42501';
   end if;
   -- Agents cannot impersonate buyer/seller, and neither party can
   -- self-authorize as an agent. Roles stay assigned by a trusted administrator.
@@ -277,6 +299,8 @@ begin
     join koteka_relay_private.relay_points p on p.id=r.relay_id
     where r.id=p_reservation_id and p.is_active
       and r.status in ('accepted','scheduled')
+      and koteka_relay_private.participants_allowed(r.buyer_id,r.seller_id)
+      and koteka_relay_private.participants_allowed(u,u)
       and r.buyer_id is not null and r.seller_id is not null
       and (r.buyer_id=u or r.seller_id=u or exists (
         select 1 from koteka_relay_private.staff s

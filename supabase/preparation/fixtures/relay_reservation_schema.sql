@@ -19,3 +19,7 @@ create table public.annonces (
  is_active boolean not null,
  expires_at timestamptz not null
 );
+
+create table public.koteka_user_blocks(blocker_id uuid,blocked_id uuid);
+create schema koteka_moderation;
+create table koteka_moderation.suspensions(user_id uuid,until_at timestamptz);
