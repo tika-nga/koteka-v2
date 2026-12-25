@@ -11,6 +11,7 @@ on:
       - publicites-emplacements
       - promotion-annonces-30-jours
       - achat-relais-livraison
+      - reservations-relais-admin
   workflow_dispatch:
 
 permissions:
