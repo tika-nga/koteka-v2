@@ -10,6 +10,7 @@ on:
       - annonces-nettoyage-photos
       - publicites-emplacements
       - promotion-annonces-30-jours
+      - achat-relais-livraison
   workflow_dispatch:
 
 permissions:
