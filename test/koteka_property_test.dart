@@ -27,6 +27,33 @@ void main() {
     expect(_complete('Appartement').withSurface('80').isValid, isTrue);
   });
 
+  test('parcels are for sale only and require two positive metric dimensions', () {
+    expect(kotekaPropertyTypesFor('Location'), isNot(contains('Parcelle')));
+    expect(kotekaPropertyTypesFor('Vente'), contains('Parcelle'));
+    final empty = const KotekaPropertyDetails().choose(kotekaPropertyTypeField, 'Parcelle');
+    expect(empty.isValidFor('Vente'), isFalse);
+    expect(empty.withWidth('10').isValidFor('Vente'), isFalse);
+    final parcel = empty.withWidth('12,5').withLength('20');
+    expect(parcel.isValidFor('Vente'), isTrue);
+    expect(parcel.isValidFor('Location'), isFalse);
+    expect(parcel.parcelArea, 250);
+    expect(parcel.parcelAreaLabel, '250');
+    expect(parcel.withWidth('0').isValidFor('Vente'), isFalse);
+    expect(parcel.withLength('-20').isValidFor('Vente'), isFalse);
+    expect(parcel.withLength('12,5.5').isValidFor('Vente'), isFalse);
+    expect(parcel.withLength('NaN').isValidFor('Vente'), isFalse);
+    final description = parcel.buildDescription('Accès facile');
+    expect(description, contains('Type de bien : Parcelle'));
+    expect(description, contains('Largeur : 12,5 m'));
+    expect(description, contains('Longueur : 20 m'));
+    expect(description, contains('Surface indicative (si terrain rectangulaire) : 250 m²'));
+    expect(description, isNot(contains('Chambres')));
+    final switched = parcel.choose(kotekaPropertyTypeField, 'Appartement');
+    expect(switched.width, isEmpty);
+    expect(switched.length, isEmpty);
+    expect(switched.isValidFor('Vente'), isFalse);
+  });
+
   test('description is generated without claiming unselected amenities', () {
     final details = _complete('Maison / Ndaku')
         .withSurface('80')
@@ -88,6 +115,7 @@ void main() {
           body: StatefulBuilder(
             builder: (context, setState) => SingleChildScrollView(
               child: KotekaPropertyForm(
+                transaction: 'Location',
                 details: details,
                 onChanged: (next) => setState(() => details = next),
               ),
@@ -100,6 +128,7 @@ void main() {
     expect(type, findsOneWidget);
     await tester.tap(type);
     await tester.pumpAndSettle();
+    expect(find.text('Parcelle'), findsNothing);
     await tester.tap(find.text('Appartement').last);
     await tester.pumpAndSettle();
     expect(details.propertyType, 'Appartement');
@@ -112,5 +141,42 @@ void main() {
     await tester.tap(amenity);
     await tester.pumpAndSettle();
     expect(details.amenities, isNot(contains('Eau courante')));
+  });
+
+  testWidgets('sale parcel form displays two dimension fields and not rooms',
+      (tester) async {
+    var details = const KotekaPropertyDetails();
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => SingleChildScrollView(
+              child: KotekaPropertyForm(
+                transaction: 'Vente',
+                details: details,
+                onChanged: (next) => setState(() => details = next),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.byKey(const ValueKey('property-Type de logement')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Parcelle').last);
+    await tester.pumpAndSettle();
+    final width = find.byKey(const ValueKey('parcel-width'));
+    final length = find.byKey(const ValueKey('parcel-length'));
+    expect(width, findsOneWidget);
+    expect(length, findsOneWidget);
+    expect(find.byKey(const ValueKey('property-Chambres')), findsNothing);
+    expect(find.byKey(const ValueKey('property-surface')), findsNothing);
+    await tester.enterText(width, '10');
+    await tester.pumpAndSettle();
+    expect(details.isValidFor('Vente'), isFalse);
+    await tester.enterText(length, '20');
+    await tester.pumpAndSettle();
+    expect(details.isValidFor('Vente'), isTrue);
+    expect(find.text('Surface indicative (si terrain rectangulaire) : 200 m²'), findsOneWidget);
   });
 }

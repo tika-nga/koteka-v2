@@ -1210,6 +1210,7 @@ class _PostAdScreenState extends State<PostAdScreen> {
       return [
         KotekaPropertyForm(
           key: ValueKey(_selectedCategory),
+          transaction: _selectedCategory!,
           details: _propertyDetails,
           onChanged: (details) => setState(() => _propertyDetails = details),
         ),
@@ -1554,8 +1555,10 @@ class _PostAdScreenState extends State<PostAdScreen> {
 
   bool _validateSpecificFields() {
     if (_isRealEstate) {
-      if (!_propertyDetails.isValid) {
-        _showMessage('Veuillez compléter les caractéristiques du logement et vérifier la surface.');
+      if (!_propertyDetails.isValidFor(_selectedCategory ?? '')) {
+        _showMessage(_propertyDetails.isParcel
+            ? 'Veuillez saisir une largeur et une longueur valides en mètres pour la parcelle à vendre.'
+            : 'Veuillez compléter les caractéristiques du logement et vérifier la surface.');
         return false;
       }
       return true;

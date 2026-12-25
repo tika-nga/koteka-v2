@@ -1199,7 +1199,7 @@ Center(
               spacing: 8,
               runSpacing: 8,
               children: [
-                for (final type in kotekaPropertyTypes)
+                for (final type in kotekaPropertyTypesFor(_selectedCategory ?? ''))
                   ChoiceChip(
                     label: Text(type),
                     selected: _selectedPropertyType == type,
