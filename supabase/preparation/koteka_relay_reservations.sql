@@ -75,20 +75,20 @@ $$;
 
 -- Prevent blocked or suspended accounts from initiating or advancing pickups.
 create function koteka_relay_private.participants_allowed(a uuid,b uuid)
-returns boolean language sql stable security definer set search_path='' as $
+returns boolean language sql stable security definer set search_path='' as $$
   select a is not null and b is not null
    and not exists(select 1 from public.koteka_user_blocks x
       where (x.blocker_id=a and x.blocked_id=b) or (x.blocker_id=b and x.blocked_id=a))
    and not exists(select 1 from koteka_moderation.suspensions s
       where s.user_id in(a,b) and (s.until_at is null or s.until_at>now()))
-$;
+$$;
 
 -- An active relay also requires at least one authorized, non-suspended agent.
 create function koteka_relay_private.staff_available(p_id uuid)
-returns boolean language sql stable security definer set search_path='' as $
+returns boolean language sql stable security definer set search_path='' as $$
   select exists(select 1 from koteka_relay_private.staff s
     where s.relay_id=p_id and koteka_relay_private.participants_allowed(s.user_id,s.user_id))
-$;
+$$;
 
 -- Private SECURITY DEFINER functions deliberately mediate table access.
 -- Each uses a validated authenticated identity, fixed search_path and no dynamic SQL.

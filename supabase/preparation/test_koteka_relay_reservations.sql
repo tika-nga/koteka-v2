@@ -76,22 +76,22 @@ reset role;
 insert into public.koteka_user_blocks values
  ('10000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000002');
 set local role authenticated;
-do $ begin
+do $$ begin
   begin
     perform public.koteka_request_cash_pickup(11,'20000000-0000-0000-0000-000000000001','30000000-0000-0000-0000-000000000021');
     raise exception 'Blocked buyer should fail';
   exception when invalid_parameter_value then null; end;
-end $;
+end $$;
 reset role;
 -- Remove test block only; this fixture is a disposable database.
 delete from public.koteka_user_blocks;
 insert into koteka_moderation.suspensions values ('10000000-0000-0000-0000-000000000004',now()+interval '1 hour');
 set local role authenticated;
-do $ begin
+do $$ begin
  if jsonb_array_length(public.koteka_available_relays())<>1 then
    raise exception 'Relay with suspended sole agent must not be offered';
  end if;
-end $;
+end $$;
 reset role;
 delete from koteka_moderation.suspensions;
 set local role authenticated;
