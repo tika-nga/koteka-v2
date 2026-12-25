@@ -7,6 +7,7 @@ import 'package:flutter_marketplace_template/models/annonce.dart';
 import 'package:flutter_marketplace_template/screens/place_screen.dart';
 import 'package:flutter_marketplace_template/views/components/filter_buttons.dart';
 import 'package:flutter_marketplace_template/adapters/app_bar.dart';
+import 'package:flutter_marketplace_template/widgets/koteka_ad_slot.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -841,6 +842,8 @@ Center(
 
             _buildCategorySection(),
 
+            const KotekaAdSlot(placement: KotekaAdPlacement.homeTop),
+
             const SizedBox(height: 18),
 
             _buildFilterRow(),
@@ -940,15 +943,20 @@ Center(
                 }
 
                 return Column(
-                  children:
-                      annoncesFiltrees.map(
-                    (annonce) {
-                      return _buildAnnonceCard(
-                        context,
-                        annonce,
-                      );
-                    },
-                  ).toList(),
+                  children: [
+                    for (var index = 0;
+                        index < annoncesFiltrees.length;
+                        index++) ...[
+                      _buildAnnonceCard(context, annoncesFiltrees[index]),
+                      if (kotekaShouldInsertFeedAd(
+                        index: index,
+                        total: annoncesFiltrees.length,
+                      ))
+                        const KotekaAdSlot(
+                          placement: KotekaAdPlacement.homeFeed,
+                        ),
+                    ],
+                  ],
                 );
               },
             ),

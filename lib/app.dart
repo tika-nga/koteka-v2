@@ -13,6 +13,7 @@ import 'package:flutter_marketplace_template/services/chat_service.dart';
 import 'package:flutter_marketplace_template/services/favorite_places_service.dart';
 import 'package:flutter_marketplace_template/services/user_service.dart';
 import 'package:flutter_marketplace_template/theme/app_theme.dart';
+import 'package:flutter_marketplace_template/widgets/koteka_ad_slot.dart';
 import 'package:flutter_marketplace_template/view_models/auth_view_model.dart';
 import 'package:flutter_marketplace_template/view_models/chat_view_model.dart';
 import 'package:flutter_marketplace_template/view_models/chats_list_view_model.dart';
@@ -116,6 +117,9 @@ class _MyAppState extends State<MyApp> {
         ),
       ],
       child: MaterialApp(
+        builder: (context, child) => KotekaAdvertisingScope(
+          child: child ?? const SizedBox.shrink(),
+        ),
         navigatorKey: navigatorKey,
         title: 'Koteka',
         debugShowCheckedModeBanner: false,

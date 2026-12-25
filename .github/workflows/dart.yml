@@ -8,6 +8,7 @@ on:
       - play-conformite
       - annonces-cycle-6-8-mois
       - annonces-nettoyage-photos
+      - publicites-emplacements
   workflow_dispatch:
 
 permissions:
