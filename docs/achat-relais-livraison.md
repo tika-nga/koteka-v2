@@ -1,9 +1,10 @@
 # Achat de biens physiques, point relais et livraison
 
 Le porteur du projet dispose d'un emplacement à Kasa-Vubu, Kinshasa.
-L'adresse exacte et les horaires seront configurés et publiés après validation,
-pas dans la configuration publique du code. Aucun relais n'est annoncé comme
-ouvert avant cette validation.
+L'adresse exacte reste confidentielle. Elle sera configurée côté serveur,
+mais jamais publiée dans les annonces, la recherche, la carte publique ou
+le code de l'application. Aucun relais n'est annoncé comme ouvert avant
+validation des informations et de sa disponibilité.
 
 ## Objectif
 
@@ -32,6 +33,26 @@ Ne pas promettre une garantie de conformité ni un remboursement inexistant.
 6. Reçu de remise/transaction horodaté et historique. Pour les espèces,
    distinguer déclaration/attestation de remise et confirmation électronique
    par un prestataire. Ne pas présenter le personnel comme garant de l'article.
+
+## Confidentialité de l'adresse du relais
+
+- Avant choix du relais, afficher uniquement le libellé et éventuellement
+  la commune (Kasa-Vubu), jamais l'adresse postale ni les coordonnées précises.
+- Après choix explicite et confirmation du mode de retrait au relais, demander
+  l'adresse au serveur pour la demande d'achat authentifiée. Le serveur
+  vérifie que le mode de remise enregistré est bien le relais, que la demande
+  est active et que l'utilisateur y est autorisé (acheteur, vendeur ayant
+  accepté ce retrait, ou agent affecté). Refuser les autres requêtes.
+- Un choix de livraison ou rendez-vous direct ne donne pas accès à l'adresse.
+  En cas de retour en arrière, changement de remise ou annulation, retirer
+  l'affichage et ne plus retourner l'adresse pour cette demande.
+- Stocker l'adresse dans une source privée et non dans une configuration
+  Flutter, un historique public, une réponse de liste générique, une URL
+  de carte publique ou une notification non authentifiée. Une simple
+  restriction d'affichage dans Flutter n'est pas une protection serveur.
+- Tant que ce contrôle d'accès n'est pas implémenté et testé, ne pas
+  transmettre l'adresse exacte au client. Les utilisateurs sont informés
+  qu'elle sera communiquée après confirmation de leur choix.
 
 ## Modèle serveur à construire et à sécuriser avant ouverture
 

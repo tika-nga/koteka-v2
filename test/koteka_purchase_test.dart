@@ -123,9 +123,14 @@ void main() {
       ),
     );
     await _tap(tester, 'Acheter avec Koteka');
+    const addressHint =
+        'Adresse communiquée après confirmation du retrait au relais.';
+    expect(find.text(addressHint), findsNothing);
     await _tap(tester, 'Retrait au point relais Koteka');
+    expect(find.text(addressHint), findsOneWidget);
     await _tap(tester, 'Espèces au point relais');
     await _tap(tester, 'Livraison à domicile');
+    expect(find.text(addressHint), findsNothing);
     expect(find.text('Espèces au point relais'), findsNothing);
     expect(
       tester.widget<FilledButton>(

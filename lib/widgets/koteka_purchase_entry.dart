@@ -111,6 +111,12 @@ class _PurchaseOptionsSheetState extends State<_PurchaseOptionsSheet> {
                   ),
               ],
             ),
+            if (_handoff == KotekaHandoff.relay) ...[
+              const SizedBox(height: 12),
+              const Text(
+                'Adresse communiquée après confirmation du retrait au relais.',
+              ),
+            ],
             if (_handoff != null) ...[
               const SizedBox(height: 18),
               Text(
