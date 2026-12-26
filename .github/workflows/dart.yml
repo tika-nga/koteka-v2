@@ -9,6 +9,7 @@ on:
       - annonces-cycle-6-8-mois
       - annonces-nettoyage-photos
       - publicites-emplacements
+      - promotion-annonces-30-jours
   workflow_dispatch:
 
 permissions:

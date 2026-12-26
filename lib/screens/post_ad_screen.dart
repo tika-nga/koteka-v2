@@ -12,6 +12,7 @@ import '../services/geocoding_service.dart';
 import '../models/annonce_photos.dart';
 import '../widgets/koteka_photo_gallery.dart';
 import '../widgets/annonce_photo_slots.dart';
+import '../widgets/koteka_promotion_offer.dart';
 
 class PostAdScreen extends StatefulWidget {
   const PostAdScreen({super.key});
@@ -2596,6 +2597,10 @@ class _ReviewAdScreenState extends State<ReviewAdScreen> {
             const SizedBox(height: 8),
 
             Text(widget.description),
+
+            // À connecter uniquement après validation serveur du paiement.
+            // Sans gestionnaire d'achat, aucune offre ne s'affiche.
+            const KotekaPromotionOffer(onPurchaseRequested: null),
 
             const SizedBox(height: 32),
 
