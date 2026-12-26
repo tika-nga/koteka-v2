@@ -15,6 +15,7 @@ import 'package:flutter_marketplace_template/view_models/favorite_places_view_mo
 import 'package:flutter_marketplace_template/screens/favorite_places_screen.dart';
 import 'package:flutter_marketplace_template/screens/my_ads_screen.dart';
 import 'koteka_relay_screen.dart';
+import 'koteka_relay_admin_screen.dart';
 import 'package:flutter_marketplace_template/views/components/profile_avatar_widget.dart';
 import 'package:flutter_marketplace_template/adapters/app_bar.dart';
 import 'package:image_picker/image_picker.dart';
@@ -55,6 +56,7 @@ class ProfileScreen extends StatelessWidget {
           const SizedBox(height: 20),
 
           const KotekaRelayMenuEntry(),
+          const KotekaRelayAdminEntry(),
 
           _buildFavoritesCard(context),
 

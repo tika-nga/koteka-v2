@@ -29,7 +29,7 @@ void main() {
     expect(relayActions(row,'agent',now), isNot(contains('complete')));
     row['buyer_confirmed_at']='2026-12-25T10:30:00Z';
     row['seller_confirmed_at']='2026-12-25T10:30:00Z';
-    expect(relayActions(row,'agent',now), ['complete']);
+    expect(relayActions(row,'agent',now), ['complete','close_without_sale','close_no_show']);
     expect(relayActions(row,'buyer',now), ['dispute']);
   });
   test('appointment time uses Kinshasa UTC+1 regardless of phone zone', () {

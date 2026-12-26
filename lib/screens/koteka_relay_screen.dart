@@ -7,9 +7,14 @@ String _label(RelayRow row) =>
 const _cashNotice =
     'Règlement en espèces directement au vendeur après vérification de l’article. '
     'Aucun paiement en ligne, aucun dépôt du prix de vente auprès de Koteka.';
-const _feeNotice = 'Frais de service au relais : 4 000 FC au total, soit 2 000 FC par personne, à régler sur place à l’agent. Le prix du bien est séparé.';
+const _feeNotice = 'Les frais de service sont réglés à l’agent si les deux participants se présentent, même sans vente. Si un participant est absent, aucun frais n’est dû.';
+String _money(int n) => n.toString().replaceAllMapped(RegExp(r'\B(?=(\d{3})+(?!\d))'), (_) => ' ');
+String _quote(RelayRow row) {
+ final b=row['buyer_fee_cdf'] as int; final s=row['seller_fee_cdf'] as int;
+ return 'Frais de service : ${_money(b+s)} FC au total · acheteur ${_money(b)} FC · vendeur ${_money(s)} FC';
+}
 
-bool _hasPilotFees(RelayRow row) => row['buyer_fee_cdf'] == 2000 && row['seller_fee_cdf'] == 2000;
+bool _hasPilotFees(RelayRow row) => row['buyer_fee_cdf'] is int && row['seller_fee_cdf'] is int && (row['buyer_fee_cdf'] as int)>=0 && (row['seller_fee_cdf'] as int)>=0;
 bool _calendarPoint(RelayRow row) => _hasPilotFees(row) && row['calendar_enabled'] == true;
 String _appointment(BuildContext context, DateTime slot) {
   final local = kinshasaClock(slot);
@@ -19,7 +24,9 @@ String _appointment(BuildContext context, DateTime slot) {
 String _hours(RelayRow point) {
   final opening = (point['opens_at']?.toString() ?? '08:30').split(':');
   final closing = (point['closes_at']?.toString() ?? '18:00').split(':');
-  return 'Du lundi au samedi · ${opening[0]} h ${opening[1]} – ${closing[0]} h ${closing[1]}';
+  const names=['Lun','Mar','Mer','Jeu','Ven','Sam','Dim'];
+  final days=(point['open_days'] as List? ?? const [1,2,3,4,5,6]).whereType<int>().where((d)=>d>=1&&d<=7).map((d)=>names[d-1]).join(', ');
+  return '$days · ${opening[0]} h ${opening[1]} – ${closing[0]} h ${closing[1]}';
 }
 
 /// Availability is fetched from the server. Missing/inactive backend hides
@@ -64,7 +71,7 @@ class _KotekaCashPickupEntryState extends State<KotekaCashPickupEntry> {
               ListTile(
                 leading: const Icon(Icons.storefront_outlined),
                 title: Text(_label(point)),
-                subtitle: Text(_hours(point)),
+                subtitle: Text('${_hours(point)}\n${_quote(point)}'),
                 onTap: () => Navigator.pop(context, point),
               ),
           ],
@@ -84,7 +91,7 @@ class _KotekaCashPickupEntryState extends State<KotekaCashPickupEntry> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('Demander un retrait au relais ?'),
-        content: Text('${_label(relay)}\n\n$_cashNotice\n\n$_feeNotice\n\nDate proposée : ${_appointment(context,slot)}. Le vendeur doit confirmer ce créneau.'),
+        content: Text('${_label(relay)}\n\n$_cashNotice\n\n${_quote(relay)}\n$_feeNotice\n\nDate proposée : ${_appointment(context,slot)}. Le vendeur doit confirmer ce créneau.'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Annuler')),
           FilledButton(onPressed: () => Navigator.pop(context, true), child: const Text('Envoyer la demande')),
@@ -96,7 +103,7 @@ class _KotekaCashPickupEntryState extends State<KotekaCashPickupEntry> {
     try {
       final keyId = '$relayId/${slot.toUtc().toIso8601String()}';
       final key = _keys.putIfAbsent(keyId, newRelayRequestKey);
-      await _api.request(widget.listingId, relayId, key, slot);
+      await _api.request(widget.listingId, relayId, key, slot, buyerFee:relay['buyer_fee_cdf'] as int, sellerFee:relay['seller_fee_cdf'] as int);
       _keys.remove(keyId);
       if (!mounted || _api.userId != _actor) return;
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Demande envoyée au vendeur.')));
@@ -289,7 +296,9 @@ const _actionLabels = {
   'reject': 'Refuser',
   'confirm_buyer': 'Confirmer la remise',
   'confirm_seller': 'Confirmer la remise',
-  'complete': 'Clôturer la remise',
+  'complete': 'Vente conclue et frais reçus',
+  'close_without_sale': 'Deux présents, sans vente — frais reçus',
+  'close_no_show': 'Absence — aucun frais',
   'cancel': 'Annuler',
   'dispute': 'Signaler un litige',
 };
@@ -332,8 +341,10 @@ class _KotekaRelayReservationsScreenState extends State<KotekaRelayReservationsS
       context: context,
       builder: (context) => AlertDialog(
         title: Text(_actionLabels[action] ?? action),
-        content: Text(action.startsWith('confirm_') || action == 'complete'
-            ? 'Confirmez uniquement si la remise a réellement eu lieu. Ceci n’est pas une preuve de paiement.'
+        content: Text(action == 'complete' || action == 'close_without_sale'
+            ? 'Confirmez uniquement si les deux participants étaient présents et les deux frais effectivement encaissés sur place. ${_quote(row)}'
+            : action == 'close_no_show' ? 'Confirmez l’absence d’au moins un participant après le créneau. Aucun frais ne doit être encaissé.'
+            : action.startsWith('confirm_') ? 'Confirmez uniquement si la remise a réellement eu lieu. Le prix du bien est indépendant des frais de service.'
             : 'Confirmer cette action sur la réservation ?'),
         actions: [
           TextButton(onPressed: () => Navigator.pop(context, false), child: const Text('Retour')),
@@ -383,6 +394,8 @@ class _KotekaRelayReservationsScreenState extends State<KotekaRelayReservationsS
     if(kind=='rejected')return 'Demande refusée';
     if(kind=='disputed')return 'Litige signalé';
     if(kind=='completed')return 'Remise terminée';
+    if(kind=='attended')return 'Rendez-vous terminé sans vente';
+    if(kind=='no_show')return 'Absence — frais annulés';
     return 'Message du relais';
   }
   Future<void> _readNotice(RelayRow row)async{
@@ -430,8 +443,8 @@ class _KotekaRelayReservationsScreenState extends State<KotekaRelayReservationsS
             Text(relayStatusLabels[status] ?? 'Statut inconnu'),
             Text('Prix du bien : ${row['price_cdf']} FC'),
             if (_hasPilotFees(row)) ...[
-              const Text('Frais acheteur : 2 000 FC · frais vendeur : 2 000 FC'),
-              if (row['buyer_id'] == _actor) Text('Total acheteur : ${(row['price_cdf'] as num) + 2000} FC (dont 2 000 FC de service)'),
+              Text(_quote(row)),
+              if (row['buyer_cash_received_cdf'] != null) Text('Frais encaissés : ${_money((row['buyer_cash_received_cdf'] as int)+(row['seller_cash_received_cdf'] as int))} FC'),
             ],
             if (slot != null) Text('${status == 'requested' ? 'Créneau proposé' : 'Rendez-vous'} : ${_appointment(context,slot)}'),
             if (status == 'requested') const Text('En attente de confirmation du vendeur.'),

@@ -12,7 +12,7 @@ abstract class KotekaRelayApi {
   Future<List<DateTime>> slots(String relayId, DateTime kinshasaDay);
   Future<List<RelayRow>> notifications();
   Future<void> markNotification(String id);
-  Future<void> request(int listingId, String relayId, String key, DateTime slot);
+  Future<void> request(int listingId, String relayId, String key, DateTime slot, {required int buyerFee, required int sellerFee});
   Future<void> action(String id, String action, {DateTime? slot});
   Future<RelayRow> address(String id);
 }
@@ -53,10 +53,10 @@ class SupabaseKotekaRelayApi implements KotekaRelayApi {
     await _rpc('koteka_relay_mark_notification', {'p_id':id});
   }
   @override
-  Future<void> request(int listingId, String relayId, String key, DateTime slot) async {
-    await _rpc('koteka_request_cash_pickup', {
+  Future<void> request(int listingId, String relayId, String key, DateTime slot, {required int buyerFee, required int sellerFee}) async {
+    await _rpc('koteka_request_quoted_pickup', {
       'p_listing_id': listingId, 'p_relay_id': relayId, 'p_request_key': key,
-      'p_slot': slot.toUtc().toIso8601String(),
+      'p_slot': slot.toUtc().toIso8601String(), 'p_buyer_fee':buyerFee, 'p_seller_fee':sellerFee,
     });
   }
   @override
@@ -87,6 +87,8 @@ const relayStatusLabels = {
   'expired': 'Demande expirée',
   'scheduled': 'Rendez-vous programmé',
   'completed': 'Remise terminée',
+  'attended': 'Rendez-vous terminé sans vente',
+  'no_show': 'Absence — frais annulés',
   'cancelled': 'Annulée',
   'rejected': 'Refusée',
   'disputed': 'Litige à traiter',
@@ -111,7 +113,9 @@ List<String> relayActions(RelayRow row, String? actor, DateTime now) {
     if (seller && status == 'requested') ...['accept', 'reject'],
     if (status == 'scheduled' && due && buyer && !buyerConfirmed) 'confirm_buyer',
     if (status == 'scheduled' && due && seller && !sellerConfirmed) 'confirm_seller',
-    if (staff && status == 'scheduled' && buyerConfirmed && sellerConfirmed) 'complete',
+    if (staff && status == 'scheduled' && due && buyerConfirmed && sellerConfirmed) 'complete',
+    if (staff && status == 'scheduled' && due) 'close_without_sale',
+    if (staff && status == 'scheduled' && slot != null && !slot.add(Duration(minutes: (row['booked_slot_minutes'] as int?) ?? 30)).isAfter(now)) 'close_no_show',
     if (['requested','accepted','scheduled'].contains(status) &&
         !buyerConfirmed && !sellerConfirmed) 'cancel',
     if (status == 'scheduled' && (buyer || seller)) 'dispute',
