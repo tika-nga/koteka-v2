@@ -60,10 +60,7 @@ class ChatViewModel extends ChangeNotifier {
   }
 
   Future<bool> _checkUserId() async {
-    if (_userId == null ||
-        _userId!.isEmpty) {
-      _loadUser();
-    }
+    _loadUser();
 
     if (_userId == null ||
         _userId!.isEmpty) {
@@ -76,7 +73,11 @@ class ChatViewModel extends ChangeNotifier {
   }
 
   void setChatId(String chatId) {
+    _loadUser();
     _chatId = chatId;
+    _messages = [];
+    _error = null;
+    _chatUpdatesStream = null;
   }
 
   void setChatDeletedAt(
@@ -211,27 +212,18 @@ class ChatViewModel extends ChangeNotifier {
     }
   }
 
-  Future<void> saveLastReadMessageAt(
-    String lastMessageId,
-    DateTime timestamp,
-  ) async {
-    if (!await _checkUserId()) {
-      notifyListeners();
-      return;
+  Future<Set<String>> markDisplayedMessagesRead({
+    required String chatId,
+    required String userId,
+    required List<String> messageIds,
+  }) async {
+    // Capture the route's identity; don't mark a different account's messages
+    // after navigation or a logout/login.
+    if (_chatId != chatId || _userService.getCurrentUserId() != userId) {
+      return {};
     }
-
-    if (_chatId == null ||
-        _chatId!.isEmpty) {
-      return;
-    }
-
-    await _chatService
-        .setLastReadMessageAt(
-      chatId: _chatId!,
-      userId: _userId!,
-      lastMessageId:
-          lastMessageId,
-      timestamp: timestamp,
+    return _chatService.markMessagesRead(
+      chatId: chatId, userId: userId, messageIds: messageIds,
     );
   }
 
@@ -245,10 +237,7 @@ class ChatViewModel extends ChangeNotifier {
       return Stream.value([]);
     }
 
-    if (_userId == null ||
-        _userId!.isEmpty) {
-      _loadUser();
-    }
+    _loadUser();
 
     if (_userId == null ||
         _userId!.isEmpty) {
@@ -273,6 +262,8 @@ class ChatViewModel extends ChangeNotifier {
   }
 
   void exitChat() {
+    _chatId = null;
+    _messages = [];
     _chatDeletedAt = null;
     _replyingTo = null;
     _chatUpdatesStream = null;

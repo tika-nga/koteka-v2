@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../models/conversation_access.dart';
+import '../models/chat_read_tracker.dart';
+import '../view_models/chats_list_view_model.dart';
 import '../widgets/koteka_conversation_notice.dart';
 import 'package:provider/provider.dart';
 
@@ -33,6 +35,10 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       TextEditingController();
 
   late ChatViewModel _chatVM;
+  late ChatsListViewModel _chatsListVM;
+  final _readTracker = ChatReadTracker();
+  bool _readScheduled = false;
+  bool _isForeground = true;
   late Stream<List<Message>> _messageUpdates;
   ConversationAccess _access = ConversationAccess.checking;
   Timer? _accessTimer;
@@ -55,10 +61,12 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
       });
     }
     if (access == ConversationAccess.closed) _accessTimer?.cancel();
+    if (access == ConversationAccess.open) _scheduleRead(_chatVM.messages);
   }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    _isForeground = state == AppLifecycleState.resumed;
     if (state == AppLifecycleState.resumed && _access != ConversationAccess.closed) {
       setState(() => _access = ConversationAccess.checking);
       unawaited(_refreshAccess());
@@ -70,6 +78,9 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
     super.initState();
 
     _chatVM = context.read<ChatViewModel>();
+    _chatsListVM = context.read<ChatsListViewModel>();
+    final lifecycle = WidgetsBinding.instance.lifecycleState;
+    _isForeground = lifecycle == null || lifecycle == AppLifecycleState.resumed;
 
     _chatVM.setChatId(widget.chatId);
     _chatVM.setChatDeletedAt(widget.chatDeletedAt);
@@ -86,37 +97,53 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _accessTimer?.cancel();
-    if (_access == ConversationAccess.open) unawaited(_markLastMessageAsRead());
     _chatVM.exitChat();
     _messageController.dispose();
 
     super.dispose();
   }
 
-  Future<void> _markLastMessageAsRead() async {
-    final messages = _chatVM.messages;
+  bool get _canMarkRead => mounted &&
+      _isForeground &&
+      _access == ConversationAccess.open &&
+      ModalRoute.of(context)?.isCurrent == true;
 
-    if (messages.isEmpty) return;
-
-    final currentUserId = _chatVM.userId;
-
-    if (currentUserId == null) return;
-
-    Message? lastReceivedMessage;
-
-    for (final message in messages.reversed) {
-      if (message.senderId != currentUserId) {
-        lastReceivedMessage = message;
-        break;
-      }
+  void _scheduleRead(List<Message> messages) {
+    final userId = _chatVM.userId;
+    if (!_canMarkRead || userId == null || _readScheduled ||
+        _readTracker.isSaving ||
+        _readTracker.pending(messages: messages, chatId: widget.chatId,
+            userId: userId).isEmpty) {
+      return;
     }
+    _readScheduled = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _readScheduled = false;
+      if (_canMarkRead && _chatVM.userId == userId) {
+        unawaited(_markDisplayedMessages(messages, userId));
+      }
+    });
+  }
 
-    if (lastReceivedMessage == null) return;
-
-    await _chatVM.saveLastReadMessageAt(
-      lastReceivedMessage.id,
-      DateTime.now(),
-    );
+  Future<void> _markDisplayedMessages(List<Message> messages, String userId) async {
+    try {
+      final confirmed = await _readTracker.markDisplayed(
+        messages: messages,
+        chatId: widget.chatId,
+        userId: userId,
+        save: (ids) => _chatVM.markDisplayedMessagesRead(
+          chatId: widget.chatId, userId: userId, messageIds: ids,
+        ),
+      );
+      // Refresh only after Supabase confirms the persisted read status.
+      // Even if the route closed meanwhile, the account-wide badge must refresh.
+      if (confirmed.isNotEmpty) {
+        if (mounted) setState(() {});
+        await _chatsListVM.refreshUnreadMessagesCount();
+      }
+    } catch (_) {
+      // A network failure leaves messages unread; retry on the next refresh.
+    }
   }
 
   Future<void> _sendMessage() async {
@@ -223,6 +250,7 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                   final messages = snapshot.data!;
 
                   chatVM.setMessages(messages);
+                  _scheduleRead(messages);
 
                   if (messages.isEmpty) {
                     return Center(
@@ -258,8 +286,11 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
                     ),
                     itemCount: reversedMessages.length,
                     itemBuilder: (context, index) {
-                      final message =
-                          reversedMessages[index];
+                      final original = reversedMessages[index];
+                      final message = original.readAt == null &&
+                              _readTracker.isConfirmed(original.id)
+                          ? original.copyWith(readAt: DateTime.now())
+                          : original;
 
                       final isMine =
                           message.senderId ==
@@ -500,12 +531,23 @@ class _MessageBubble extends StatelessWidget {
 
                 if (isMine) ...[
                   const SizedBox(width: 4),
-                  Icon(
-                    message.readAt != null
-                        ? Icons.done_all
-                        : Icons.done,
-                    size: 15,
-                    color: Colors.white70,
+                  Tooltip(
+                    message: message.readAt != null ? 'Lu' : 'Envoyé',
+                    child: Icon(
+                      message.readAt != null ? Icons.done_all : Icons.done,
+                      size: 15,
+                      color: message.readAt != null
+                          ? const Color(0xFF8EE6FF)
+                          : Colors.white70,
+                      semanticLabel: message.readAt != null ? 'Lu' : 'Envoyé',
+                    ),
+                  ),
+                ] else if (message.senderId.isNotEmpty && message.readAt != null) ...[
+                  const SizedBox(width: 4),
+                  const Tooltip(
+                    message: 'Lu',
+                    child: Icon(Icons.check_circle_outline, size: 15,
+                        color: Colors.green, semanticLabel: 'Lu'),
                   ),
                 ],
               ],

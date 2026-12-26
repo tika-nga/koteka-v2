@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'koteka_polling_stream.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'package:flutter_marketplace_template/main.dart';
@@ -35,11 +36,10 @@ abstract class IChatService {
     required DateTime timestamp,
   });
 
-  Future<void> setLastReadMessageAt({
+  Future<Set<String>> markMessagesRead({
     required String chatId,
     required String userId,
-    required String lastMessageId,
-    required DateTime timestamp,
+    required List<String> messageIds,
   });
 
   Future<FetchResponse<Message>> sendMessage({
@@ -337,70 +337,55 @@ Future<FetchResponse<Message>> sendMessage({
     required String userId,
     required String chatId,
   }) {
-    return supabase
-        .from(messages)
-        .stream(primaryKey: ['id'])
-        .eq(
-          'conversation_id',
-          chatId,
-        )
-        .order('created_at')
-        .map(
-          (rows) => rows
-              .map(
-                (row) =>
-                    Message.fromJson(row),
-              )
-              .toList(),
-        );
+    return kotekaPollingStream(() async {
+      if (_currentUserId() != userId) return <Message>[];
+      final rows = await supabase
+          .from(messages)
+          .select()
+          .eq('conversation_id', chatId)
+          .order('created_at', ascending: true);
+      return rows.map((row) => Message.fromJson(row)).toList();
+    });
   }
 
   // =========================================================
   // MARQUER UN MESSAGE COMME LU
   // =========================================================
 
-@override
-Future<void> setLastReadMessageAt({
-  required String chatId,
-  required String userId,
-  required String lastMessageId,
-  required DateTime timestamp,
-}) async {
-  try {
-    final currentUserId = _currentUserId();
-
-    if (currentUserId == null ||
-        currentUserId != userId) {
-      return;
+  @override
+  Future<Set<String>> markMessagesRead({
+    required String chatId,
+    required String userId,
+    required List<String> messageIds,
+  }) async {
+    if (_currentUserId() != userId || messageIds.isEmpty) return {};
+    final ids = messageIds.toSet().toList();
+    final confirmed = <String>{};
+    // Restrict updates to the messages actually loaded by the receiver.
+    // Batches keep the request URL bounded.
+    for (var start = 0; start < ids.length; start += 100) {
+      if (_currentUserId() != userId) break;
+      final end = start + 100 < ids.length ? start + 100 : ids.length;
+      final batch = ids.sublist(start, end);
+      await supabase
+          .from(messages)
+          .update({'read_at': DateTime.now().toUtc().toIso8601String()})
+          .eq('conversation_id', chatId)
+          .neq('sender_id', userId)
+          .inFilter('id', batch)
+          .isFilter('read_at', null);
+      // Read back the committed status instead of clearing a badge optimistically.
+      final rows = await supabase
+          .from(messages)
+          .select('id, read_at')
+          .eq('conversation_id', chatId)
+          .neq('sender_id', userId)
+          .inFilter('id', batch)
+          .not('read_at', 'is', null);
+      confirmed.addAll(rows.map((row) => row['id'].toString()));
     }
-
-    // Quand l'utilisateur ouvre la conversation,
-    // tous les messages reçus encore non lus
-    // dans cette conversation deviennent lus.
-    await supabase
-        .from(messages)
-        .update({
-          'read_at':
-              timestamp.toIso8601String(),
-        })
-        .eq(
-          'conversation_id',
-          chatId,
-        )
-        .neq(
-          'sender_id',
-          userId,
-        )
-        .isFilter(
-          'read_at',
-          null,
-        );
-  } catch (e) {
-    Log.warning(
-      'Erreur lors du marquage des messages comme lus : $e',
-    );
+    return confirmed;
   }
-}
 
   // =========================================================
   // INFORMATIONS DE LECTURE
@@ -579,123 +564,67 @@ Future<void> setLastReadMessageAt({
       return Stream.value([]);
     }
 
-    return supabase
-        .from(conversations)
-        .stream(
-          primaryKey: ['id'],
-        )
-        .map((rows) {
-          final visibleRows =
-              rows.where(
-            (row) =>
-                row['buyer_id']
-                        ?.toString() ==
-                    userId ||
-                row['seller_id']
-                        ?.toString() ==
-                    userId,
-          );
+    return kotekaPollingStream(() async {
+      if (_currentUserId() != userId) return <Chat>[];
+      final rows = await supabase
+          .from(conversations)
+          .select()
+          .or('buyer_id.eq.$userId,seller_id.eq.$userId');
+      final chats = rows
+          .where((row) => row['buyer_id']?.toString() == userId ||
+              row['seller_id']?.toString() == userId)
+          .map((row) => Chat.fromJson(row))
+          .toList();
 
-          final chats =
-              visibleRows
-                  .map(
-                    (row) =>
-                        Chat.fromJson(row),
-                  )
-                  .toList();
-
-          chats.sort((a, b) {
-            final aDate =
-                a.lastMessageAt ??
-                    a.createdAt;
-
-            final bDate =
-                b.lastMessageAt ??
-                    b.createdAt;
-
-            return bDate.compareTo(
-              aDate,
-            );
-          });
-
-          return chats;
-        })
-        .asyncMap((chats) async {
-          for (final chat in chats) {
-            // Informations de l'annonce.
-            if (chat.annonceId != null) {
-              final annonce =
-                  await supabase
-                      .from(annonces)
-                      .select(
-                        'title, imageUrl',
-                      )
-                      .eq(
-                        'id',
-                        chat.annonceId!,
-                      )
-                      .maybeSingle();
-
-              if (annonce != null) {
-                chat.annonceTitle =
-                    annonce['title']
-                        ?.toString();
-
-                chat.annonceImageUrl =
-                    annonce['imageUrl']
-                        ?.toString();
-              }
-            }
-
-            // Dernier message.
-            final lastMessage =
-                await supabase
-                    .from(messages)
-                    .select(
-                      'id, sender_id, text, created_at, read_at',
-                    )
-                    .eq(
-                      'conversation_id',
-                      chat.id,
-                    )
-                    .order(
-                      'created_at',
-                      ascending: false,
-                    )
-                    .limit(1)
-                    .maybeSingle();
-
-            if (lastMessage != null) {
-              chat.lastMessageId =
-                  lastMessage['id']
-                      ?.toString();
-
-              chat.lastMessageSenderId =
-                  lastMessage['sender_id']
-                      ?.toString();
-
-              chat.lastMessageText =
-                  lastMessage['text']
-                      ?.toString();
-
-              chat.lastMessageCreatedAt =
-                  DateTime.tryParse(
-                lastMessage['created_at']
-                        ?.toString() ??
-                    '',
-              );
-
-              chat.lastMessageReadAt =
-                  DateTime.tryParse(
-                lastMessage['read_at']
-                        ?.toString() ??
-                    '',
-              );
-            }
+      for (final chat in chats) {
+        if (chat.annonceId != null) {
+          final annonce = await supabase
+              .from(annonces)
+              .select('title, imageUrl')
+              .eq('id', chat.annonceId!)
+              .maybeSingle();
+          if (annonce != null) {
+            chat.annonceTitle = annonce['title']?.toString();
+            chat.annonceImageUrl = annonce['imageUrl']?.toString();
           }
+        }
+        final lastMessage = await supabase
+            .from(messages)
+            .select('id, sender_id, text, created_at, read_at')
+            .eq('conversation_id', chat.id)
+            .order('created_at', ascending: false)
+            .limit(1)
+            .maybeSingle();
+        if (lastMessage != null) {
+          chat.lastMessageId = lastMessage['id']?.toString();
+          chat.lastMessageSenderId = lastMessage['sender_id']?.toString();
+          chat.lastMessageText = lastMessage['text']?.toString();
+          chat.lastMessageCreatedAt =
+              DateTime.tryParse(lastMessage['created_at']?.toString() ?? '');
+          chat.lastMessageReadAt =
+              DateTime.tryParse(lastMessage['read_at']?.toString() ?? '');
+        }
+        chat.unreadMessagesCount = chat.isReadOnly
+            ? 0
+            : await _unreadCountForConversation(chat.id, userId);
+      }
+      chats.sort((a, b) {
+        final aDate = a.lastMessageCreatedAt ?? a.lastMessageAt ?? a.createdAt;
+        final bDate = b.lastMessageCreatedAt ?? b.lastMessageAt ?? b.createdAt;
+        return bDate.compareTo(aDate);
+      });
+      return chats;
+    });
+  }
 
-          return chats;
-        });
+  Future<int> _unreadCountForConversation(String chatId, String userId) async {
+    final rows = await supabase
+        .from(messages)
+        .select('id')
+        .eq('conversation_id', chatId)
+        .neq('sender_id', userId)
+        .isFilter('read_at', null);
+    return rows.length;
   }
 
   // =========================================================
@@ -707,6 +636,7 @@ Future<void> setLastReadMessageAt({
     required String userId,
   }) async {
     try {
+      if (_currentUserId() != userId) return 0;
       final conversationRows =
           await supabase
               .from(conversations)
@@ -731,26 +661,8 @@ Future<void> setLastReadMessageAt({
 
       int unreadCount = 0;
 
-      for (final chatId
-          in conversationIds) {
-        final rows =
-            await supabase
-                .from(messages)
-                .select('id')
-                .eq(
-                  'conversation_id',
-                  chatId,
-                )
-                .neq(
-                  'sender_id',
-                  userId,
-                )
-                .isFilter(
-                  'read_at',
-                  null,
-                );
-
-        unreadCount += rows.length;
+      for (final chatId in conversationIds) {
+        unreadCount += await _unreadCountForConversation(chatId, userId);
       }
 
       return unreadCount;
@@ -758,8 +670,7 @@ Future<void> setLastReadMessageAt({
       Log.warning(
         'Erreur compteur messages non lus : $e',
       );
-
-      return 0;
+      rethrow;
     }
   }
 

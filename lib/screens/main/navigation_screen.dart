@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -13,19 +14,48 @@ class NavigationScreen extends StatefulWidget {
 }
 
 class _NavigationScreenState
-    extends State<NavigationScreen> {
+    extends State<NavigationScreen> with WidgetsBindingObserver {
+  Timer? _unreadTimer;
+
   @override
   void initState() {
     super.initState();
-
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) {
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-
-      context
-          .read<ChatsListViewModel>()
-          .refreshUnreadMessagesCount();
+      final state = WidgetsBinding.instance.lifecycleState;
+      if (state == null || state == AppLifecycleState.resumed) {
+        _startUnreadRefresh();
+      }
     });
+  }
+
+  void _refreshUnread() {
+    if (mounted) {
+      unawaited(context.read<ChatsListViewModel>().refreshUnreadMessagesCount());
+    }
+  }
+
+  void _startUnreadRefresh() {
+    _unreadTimer?.cancel();
+    _refreshUnread();
+    _unreadTimer = Timer.periodic(const Duration(seconds: 6), (_) => _refreshUnread());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _startUnreadRefresh();
+    } else {
+      _unreadTimer?.cancel();
+    }
+  }
+
+  @override
+  void dispose() {
+    _unreadTimer?.cancel();
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
   }
 
   @override

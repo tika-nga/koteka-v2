@@ -21,6 +21,7 @@ class Chat {
   String? lastMessageId;
   DateTime? lastMessageCreatedAt;
   DateTime? lastMessageReadAt;
+  int? unreadMessagesCount;
 
   // Compatibilité avec ChatScreen.
   DateTime? deletedAt;
@@ -41,6 +42,7 @@ class Chat {
     this.lastMessageId,
     this.lastMessageCreatedAt,
     this.lastMessageReadAt,
+    this.unreadMessagesCount,
     this.deletedAt,
   });
 
@@ -105,9 +107,11 @@ class Chat {
   bool isUnreadFor(
     String currentUserId,
   ) {
-    if (isReadOnly || lastMessageId == null) {
+    if (isReadOnly || (buyerId != currentUserId && sellerId != currentUserId)) {
       return false;
     }
+    if (unreadMessagesCount != null) return unreadMessagesCount! > 0;
+    if (lastMessageId == null) return false;
 
     if (lastMessageSenderId == null) {
       return false;

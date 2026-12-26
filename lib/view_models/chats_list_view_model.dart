@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 
 import 'package:flutter_marketplace_template/models/chat.dart';
@@ -14,6 +15,9 @@ class ChatsListViewModel extends ChangeNotifier {
   String? _error;
 
   int _unreadMessagesCount = 0;
+  bool _disposed = false;
+  bool _counterRequested = false;
+  Completer<void>? _counterRefresh;
 
   final Map<String, (DateTime?, String?)>
       _chatIdlastReadAt = {};
@@ -32,8 +36,8 @@ class ChatsListViewModel extends ChangeNotifier {
 
   String? get userId => _userId;
 
-  int get unreadMessagesCount =>
-      _unreadMessagesCount;
+  int get unreadMessagesCount => _userService.getCurrentUserId() == _userId
+      ? _unreadMessagesCount : 0;
 
   Map<String, (DateTime?, String?)>
       get chatIdlastReadAt =>
@@ -44,15 +48,17 @@ class ChatsListViewModel extends ChangeNotifier {
           _chatIdChatParticipantName;
 
   void _loadUser() {
-    _userId =
-        _userService.getCurrentUserId();
+    final current = _userService.getCurrentUserId();
+    if (current != _userId) {
+      _userId = current;
+      _unreadMessagesCount = 0;
+      _chatIdlastReadAt.clear();
+      _chatIdChatParticipantName.clear();
+    }
   }
 
   Future<bool> _checkUserId() async {
-    if (_userId == null ||
-        _userId!.isEmpty) {
-      _loadUser();
-    }
+    _loadUser();
 
     if (_userId == null ||
         _userId!.isEmpty) {
@@ -71,27 +77,46 @@ class ChatsListViewModel extends ChangeNotifier {
   // CHARGER LE NOMBRE TOTAL DE MESSAGES NON LUS
   // =========================================================
 
-  Future<void>
-      refreshUnreadMessagesCount() async {
-    if (!await _checkUserId()) {
-      notifyListeners();
-      return;
-    }
+  Future<void> refreshUnreadMessagesCount() {
+    if (_disposed) return Future.value();
+    final previousUser = _userId;
+    _loadUser();
+    if (previousUser != _userId) notifyListeners();
+    _counterRequested = true;
+    final active = _counterRefresh;
+    if (active != null) return active.future;
+    final completion = Completer<void>();
+    _counterRefresh = completion;
+    unawaited(_drainCounterRefresh(completion));
+    return completion.future;
+  }
 
+  Future<void> _drainCounterRefresh(Completer<void> completion) async {
     try {
-      final count =
-          await _chatService
-              .fetchUnreadMessagesCount(
-        userId: _userId!,
-      );
-
-      if (_unreadMessagesCount != count) {
-        _unreadMessagesCount = count;
-        notifyListeners();
+      while (_counterRequested && !_disposed) {
+        _counterRequested = false;
+        _loadUser();
+        final userId = _userId;
+        if (userId == null || userId.isEmpty) continue;
+        try {
+          final count = await _chatService.fetchUnreadMessagesCount(userId: userId);
+          // A read receipt or account change requested during the fetch
+          // invalidates this result; fetch again instead of restoring an old badge.
+          if (!_disposed &&
+              !_counterRequested &&
+              _userId == userId &&
+              _userService.getCurrentUserId() == userId &&
+              _unreadMessagesCount != count) {
+            _unreadMessagesCount = count;
+            notifyListeners();
+          }
+        } catch (_) {
+          // A temporary network error must not falsely show zero unread.
+        }
       }
-    } catch (_) {
-      // On conserve le compteur actuel
-      // si une erreur réseau temporaire survient.
+    } finally {
+      _counterRefresh = null;
+      completion.complete();
     }
   }
 
@@ -105,6 +130,7 @@ class ChatsListViewModel extends ChangeNotifier {
       return;
     }
 
+    final userId = _userId!;
     _isLoading = true;
     _error = null;
     notifyListeners();
@@ -113,8 +139,9 @@ class ChatsListViewModel extends ChangeNotifier {
       final response =
           await _chatService
               .fetchLastReadTimestampsForUser(
-        userId: _userId!,
+        userId: userId,
       );
+      if (_disposed || _userService.getCurrentUserId() != userId) return;
 
       if (response
           is FetchOneSuccess<
@@ -129,8 +156,9 @@ class ChatsListViewModel extends ChangeNotifier {
       final participants =
           await _chatService
               .fetchChatParticipantsIdForUser(
-        userId: _userId!,
+        userId: userId,
       );
+      if (_disposed || _userService.getCurrentUserId() != userId) return;
 
       if (participants
           is FetchOneSuccess<
@@ -145,17 +173,13 @@ class ChatsListViewModel extends ChangeNotifier {
         }
       }
 
-      _unreadMessagesCount =
-          await _chatService
-              .fetchUnreadMessagesCount(
-        userId: _userId!,
-      );
+      await refreshUnreadMessagesCount();
     } catch (e) {
       _error =
           'Impossible de charger les conversations : $e';
     } finally {
       _isLoading = false;
-      notifyListeners();
+      if (!_disposed) notifyListeners();
     }
   }
 
@@ -224,10 +248,7 @@ class ChatsListViewModel extends ChangeNotifier {
 
   Stream<List<Chat>>
       subscribeChatsUpdates() {
-    if (_userId == null ||
-        _userId!.isEmpty) {
-      _loadUser();
-    }
+    _loadUser();
 
     if (_userId == null ||
         _userId!.isEmpty) {
@@ -273,4 +294,10 @@ class ChatsListViewModel extends ChangeNotifier {
 
     refreshUnreadMessagesCount();
   }
+  @override
+  void dispose() {
+    _disposed = true;
+    super.dispose();
+  }
+
 }

@@ -20,6 +20,7 @@ class ChatsListScreen extends StatefulWidget {
 class _ChatsListScreenState
     extends State<ChatsListScreen> {
   late final ChatsListViewModel chatsListVM;
+  late Stream<List<Chat>> _chatUpdates;
 
   @override
   void initState() {
@@ -27,10 +28,11 @@ class _ChatsListScreenState
 
     chatsListVM =
         context.read<ChatsListViewModel>();
+    _chatUpdates = chatsListVM.subscribeChatsUpdates();
 
     WidgetsBinding.instance
         .addPostFrameCallback((_) {
-      chatsListVM.enterChatsList();
+      if (mounted) chatsListVM.enterChatsList();
     });
   }
 
@@ -50,9 +52,7 @@ class _ChatsListScreenState
       ),
 
       body: StreamBuilder<List<Chat>>(
-        stream:
-            chatsListVM
-                .subscribeChatsUpdates(),
+        stream: _chatUpdates,
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(
@@ -212,8 +212,9 @@ class _ChatsListScreenState
                       return;
                     }
 
-                    await chatsListVM
-                        .enterChatsList();
+                    // Reload from the server after returning from a chat.
+                    setState(() => _chatUpdates = chatsListVM.subscribeChatsUpdates());
+                    await chatsListVM.enterChatsList();
                   },
                   child: Padding(
                     padding:
@@ -352,9 +353,15 @@ class _ChatsListScreenState
                           ),
                         ),
 
-                        const SizedBox(
-                          width: 3,
-                        ),
+                        const SizedBox(width: 5),
+                        if (!isUnread && !chat.isReadOnly &&
+                            chat.lastMessageReadAt != null)
+                          const Tooltip(
+                            message: 'Lu',
+                            child: Icon(Icons.check_circle_outline, size: 16,
+                                color: Colors.green, semanticLabel: 'Lu'),
+                          ),
+                        const SizedBox(width: 3),
 
                         const Icon(
                           Icons
