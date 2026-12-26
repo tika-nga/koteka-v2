@@ -25,6 +25,7 @@ create schema koteka_moderation;
 create table koteka_moderation.suspensions(user_id uuid,until_at timestamptz);
 
 -- Minimal fixture for privacy triggers only.
-create table public.messages(id uuid primary key default gen_random_uuid(),text text,read_at timestamptz);
+create table public.conversations(id uuid primary key, buyer_id uuid,seller_id uuid,annonce_id bigint);
+create table public.messages(id uuid primary key default gen_random_uuid(),conversation_id uuid,sender_id uuid,text text,read_at timestamptz);
 create table public.users(id uuid primary key,nickname text,email text);
 grant usage on schema koteka_moderation to authenticated;

@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_marketplace_template/main.dart';
 import 'package:flutter_marketplace_template/services/logger_service.dart';
 
@@ -14,14 +15,26 @@ abstract class INotificationsService {
 /// Service for managing push notifications using Firebase Cloud Messaging (FCM) and Supabase for token storage.
 class NotificationsServiceSupabase implements INotificationsService {
   NotificationsServiceSupabase() {
-    //TODO: after click in pop-up notification, navigate to the chat screen
-    // not implemented yet
-    FirebaseMessaging.onMessage.listen((RemoteMessage message) {
-      // możesz pokazać własny in-app dialog
+    FirebaseMessaging.onMessage.listen((RemoteMessage message) async {
+      if(supabase.auth.currentUser==null)return;
+      // Do not display identifiers, numbers or conversation content.
+      final source=message.data['source'];
+      if(source!='chat'&&source!='relay')return;
+      try {
+        await notificationsPlugin.show(
+          (message.messageId ?? source).hashCode & 0x7fffffff,
+          'Koteka',
+          source=='chat'?'Vous avez reçu un nouveau message.':'Vous avez une nouvelle alerte de rendez-vous.',
+          const NotificationDetails(android:AndroidNotificationDetails('koteka_alerts','Alertes Koteka',importance:Importance.high,priority:Priority.high)),
+        );
+      } catch(e) { Log.warning('Notification locale indisponible: $e'); }
     });
-    FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-      final chatId = message.data['chat_id'];
-      //context.go('/chat/$chatId');
+    FirebaseMessaging.instance.onTokenRefresh.listen((token) async {
+      final user=supabase.auth.currentUser;
+      if(user==null)return;
+      final permission=await FirebaseMessaging.instance.getNotificationSettings();
+      if(permission.authorizationStatus!=AuthorizationStatus.authorized && permission.authorizationStatus!=AuthorizationStatus.provisional)return;
+      if(supabase.auth.currentUser?.id==user.id)await _register(user.id,token);
     });
   }
 
@@ -31,7 +44,8 @@ class NotificationsServiceSupabase implements INotificationsService {
     try {
       final messaging = FirebaseMessaging.instance;
 
-      await messaging.requestPermission();
+      final permission=await messaging.requestPermission();
+      if(permission.authorizationStatus!=AuthorizationStatus.authorized&&permission.authorizationStatus!=AuthorizationStatus.provisional)return null;
 
       final token = await messaging.getToken();
       return token;
@@ -47,15 +61,18 @@ class NotificationsServiceSupabase implements INotificationsService {
     final token = await getFcmToken();
     if (token == null) return;
 
+    await _register(userId,token);
+  }
+
+  Future<void> _register(String userId,String token)async{
+    if(supabase.auth.currentUser?.id!=userId)return;
     try {
-      await supabase.from('user_devices').upsert({
-        'user_id': userId,
-        'token': token,
-        'platform': Platform.isIOS ? 'ios' : 'android',
-        'updated_at': DateTime.now().toIso8601String(),
+      await supabase.rpc('koteka_register_device',params:{
+        'p_token':token,
+        'p_platform':Platform.isIOS?'ios':'android',
       });
-    } catch (e) {
-      Log.error('Failed to save FCM token to Supabase: $e');
+    } catch (_) {
+      Log.error('Impossible d’enregistrer l’appareil pour les notifications.');
     }
   }
 
