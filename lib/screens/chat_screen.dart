@@ -4,6 +4,7 @@ import '../models/conversation_access.dart';
 import '../models/chat_read_tracker.dart';
 import '../view_models/chats_list_view_model.dart';
 import '../widgets/koteka_conversation_notice.dart';
+import '../widgets/koteka_message_read_status.dart';
 import 'package:provider/provider.dart';
 
 import 'package:flutter_marketplace_template/services/koteka_safety.dart';
@@ -298,10 +299,12 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 
                       if (isMine || message.senderId.isEmpty ||
                           _access == ConversationAccess.closed) {
-                        return _MessageBubble(message: message, isMine: isMine);
+                        return _MessageBubble(message: message, isMine: isMine,
+                            currentUserId: chatVM.userId);
                       }
                       return Row(children: [
-                        Expanded(child: _MessageBubble(message: message, isMine: false)),
+                        Expanded(child: _MessageBubble(message: message, isMine: false,
+                            currentUserId: chatVM.userId)),
                         IconButton(
                           tooltip: 'Signaler ce message',
                           icon: const Icon(Icons.flag_outlined),
@@ -431,10 +434,12 @@ class _ChatScreenState extends State<ChatScreen> with WidgetsBindingObserver {
 class _MessageBubble extends StatelessWidget {
   final Message message;
   final bool isMine;
+  final String? currentUserId;
 
   const _MessageBubble({
     required this.message,
     required this.isMine,
+    required this.currentUserId,
   });
 
   @override
@@ -529,27 +534,10 @@ class _MessageBubble extends StatelessWidget {
                   ),
                 ),
 
-                if (isMine) ...[
-                  const SizedBox(width: 4),
-                  Tooltip(
-                    message: message.readAt != null ? 'Lu' : 'Envoyé',
-                    child: Icon(
-                      message.readAt != null ? Icons.done_all : Icons.done,
-                      size: 15,
-                      color: message.readAt != null
-                          ? const Color(0xFF8EE6FF)
-                          : Colors.white70,
-                      semanticLabel: message.readAt != null ? 'Lu' : 'Envoyé',
-                    ),
-                  ),
-                ] else if (message.senderId.isNotEmpty && message.readAt != null) ...[
-                  const SizedBox(width: 4),
-                  const Tooltip(
-                    message: 'Lu',
-                    child: Icon(Icons.check_circle_outline, size: 15,
-                        color: Colors.green, semanticLabel: 'Lu'),
-                  ),
-                ],
+                KotekaMessageReadStatus(
+                  message: message,
+                  currentUserId: currentUserId,
+                ),
               ],
             ),
           ],

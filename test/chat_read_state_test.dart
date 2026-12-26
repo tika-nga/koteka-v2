@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_marketplace_template/models/chat.dart';
 import 'package:flutter_marketplace_template/models/chat_read_tracker.dart';
 import 'package:flutter_marketplace_template/models/message.dart';
+import 'package:flutter_marketplace_template/widgets/koteka_message_read_status.dart';
 import 'package:flutter_marketplace_template/services/chat_service.dart';
 import 'package:flutter_marketplace_template/services/user_service.dart';
 import 'package:flutter_marketplace_template/services/koteka_polling_stream.dart';
@@ -55,6 +57,71 @@ Message msg(String id, String sender, {String chat = 'chat', bool read = false})
     });
 
 void main() {
+  test('conversation read label is shown only to the actual recipient', () {
+    final chat = Chat(id: 'chat', buyerId: 'buyer', sellerId: 'seller',
+        createdAt: DateTime(2026, 12, 26), unreadMessagesCount: 0,
+        lastMessageSenderId: 'seller', lastMessageId: 'm',
+        lastMessageReadAt: DateTime(2026, 12, 26, 12));
+    expect(chat.isLastMessageReadFor('buyer'), isTrue);
+    expect(chat.isLastMessageReadFor('seller'), isFalse);
+    expect(chat.isLastMessageReadFor('outsider'), isFalse);
+    expect(chat.isLastMessageReadFor(null), isFalse);
+
+    chat.lastMessageReadAt = null;
+    chat.unreadMessagesCount = 1;
+    expect(chat.isLastMessageReadFor('buyer'), isFalse);
+    expect(chat.isUnreadFor('buyer'), isTrue);
+    chat.unreadMessagesCount = 0; // seller's own view
+    expect(chat.isUnreadFor('seller'), isFalse);
+
+    chat.lastMessageReadAt = DateTime(2026, 12, 26, 12);
+    chat.unreadMessagesCount = 1; // another received message is unread
+    expect(chat.isLastMessageReadFor('buyer'), isFalse);
+    expect(chat.isUnreadFor('buyer'), isTrue);
+
+    // Reverse the direction: the new receiver is the seller.
+    chat.lastMessageSenderId = 'buyer';
+    chat.unreadMessagesCount = 0;
+    expect(chat.isLastMessageReadFor('seller'), isTrue);
+    expect(chat.isLastMessageReadFor('buyer'), isFalse);
+  });
+
+  testWidgets('received message moves from Non lu to Lu, sender stays Envoyé',
+      (tester) async {
+    Future<void> render(String? userId, bool read, {String sender = 'seller'}) {
+      return tester.pumpWidget(MaterialApp(
+        home: Scaffold(body: KotekaMessageReadStatus(
+          message: msg('receipt', sender, read: read),
+          currentUserId: userId,
+        )),
+      ));
+    }
+
+    await render('buyer', false);
+    expect(find.text('Non lu'), findsOneWidget);
+    expect(find.text('Lu'), findsNothing);
+    expect(find.byIcon(Icons.check_circle_outline), findsNothing);
+
+    await render('buyer', true);
+    expect(find.text('Non lu'), findsNothing);
+    expect(find.text('Lu'), findsOneWidget);
+    expect(find.byIcon(Icons.check_circle_outline), findsOneWidget);
+
+    for (final read in [false, true]) {
+      await render('seller', read);
+      expect(find.text('Lu'), findsNothing);
+      expect(find.text('Non lu'), findsNothing);
+      expect(find.byIcon(Icons.check_circle_outline), findsNothing);
+      expect(find.byIcon(Icons.done), findsOneWidget);
+      expect(find.byTooltip('Envoyé'), findsOneWidget);
+    }
+
+    await render(null, true);
+    expect(find.text('Lu'), findsNothing);
+    await render('buyer', true, sender: '');
+    expect(find.text('Lu'), findsNothing);
+  });
+
   test('only received, loaded, unread messages of the open chat are marked', () async {
     final tracker = ChatReadTracker();
     final messages = [

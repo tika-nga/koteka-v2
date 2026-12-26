@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import 'package:flutter_marketplace_template/adapters/app_bar.dart';
 import 'package:flutter_marketplace_template/models/chat.dart';
 import '../widgets/koteka_conversation_thumbnail.dart';
+import '../widgets/koteka_message_read_status.dart';
 import 'package:flutter_marketplace_template/screens/chat_screen.dart';
 import 'package:flutter_marketplace_template/view_models/chats_list_view_model.dart';
 
@@ -354,13 +355,8 @@ class _ChatsListScreenState
                         ),
 
                         const SizedBox(width: 5),
-                        if (!isUnread && !chat.isReadOnly &&
-                            chat.lastMessageReadAt != null)
-                          const Tooltip(
-                            message: 'Lu',
-                            child: Icon(Icons.check_circle_outline, size: 16,
-                                color: Colors.green, semanticLabel: 'Lu'),
-                          ),
+                        if (chat.isLastMessageReadFor(currentUserId))
+                          const KotekaReceivedReadStatus(isRead: true),
                         const SizedBox(width: 3),
 
                         const Icon(

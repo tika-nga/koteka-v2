@@ -104,6 +104,23 @@ class Chat {
   bool get isReadOnly => buyerId == null || buyerId!.isEmpty ||
       sellerId == null || sellerId!.isEmpty;
 
+  /// Only the receiver can display the read status of the latest message.
+  /// If another received message remains unread, keep the unread marker instead.
+  bool isLastMessageReadFor(String? currentUserId) {
+    if (currentUserId == null ||
+        currentUserId.isEmpty ||
+        isReadOnly ||
+        (buyerId != currentUserId && sellerId != currentUserId) ||
+        lastMessageId == null ||
+        lastMessageSenderId == null ||
+        lastMessageSenderId!.isEmpty ||
+        lastMessageSenderId == currentUserId ||
+        lastMessageReadAt == null) {
+      return false;
+    }
+    return !isUnreadFor(currentUserId);
+  }
+
   bool isUnreadFor(
     String currentUserId,
   ) {
