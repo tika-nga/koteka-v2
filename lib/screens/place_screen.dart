@@ -1,4 +1,6 @@
 import '../widgets/koteka_photo_gallery.dart';
+import '../widgets/koteka_ad_slot.dart';
+import 'koteka_relay_screen.dart';
 import 'package:flutter_marketplace_template/services/koteka_safety.dart';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
@@ -547,9 +549,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
                           const SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              annonce.category.isNotEmpty
-                                  ? annonce.category
-                                  : annonce.family,
+                              annonce.categoryLabel,
                               style: const TextStyle(
                                 fontFamily: 'Mplus1p',
                                 fontSize: 16,
@@ -587,7 +587,7 @@ class _PlaceScreenState extends State<PlaceScreen> {
                       ),
                     ],
 
-                    if (!annonce.isService)
+                    if (!annonce.isService && !annonce.isRealEstate)
                       _buildCharacteristics(),
 
                     if (annonce.isService)
@@ -679,11 +679,29 @@ class _PlaceScreenState extends State<PlaceScreen> {
                           ),
                         ),
                       ),
+                      if (!annonce.isService &&
+                          !annonce.isRealEstate &&
+                          annonce.isActive &&
+                          annonce.expiresAt?.isAfter(DateTime.now()) == true &&
+                          annonce.price > 0 &&
+                          context.read<IUserService>().getCurrentUserId()
+                                  ?.isNotEmpty ==
+                              true)
+                        KotekaCashPickupEntry(
+                          key: ValueKey(annonce.id),
+                          listingId: annonce.id,
+                        ),
                     ],
                   ],
                 ),
               ),
             ),
+
+            if (!_isOwnAnnonce)
+              const KotekaAdSlot(
+                placement: KotekaAdPlacement.listingDetail,
+                outerPadding: EdgeInsets.fromLTRB(16, 10, 16, 0),
+              ),
 
             const SizedBox(height: 30),
           ],

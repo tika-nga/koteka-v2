@@ -1,0 +1,82 @@
+name: Test Koteka Relay SQL
+
+on:
+  push:
+    branches:
+      - reservations-relais-admin
+      - immobilier-location-vente
+      - lancement-gratuit-2026-12-31
+      - main
+    paths:
+      - 'supabase/preparation/koteka_relay_reservations.sql'
+      - 'supabase/preparation/koteka_relay_cash_fee.sql'
+      - 'supabase/preparation/koteka_relay_calendar.sql'
+      - 'supabase/preparation/koteka_relay_admin_settings.sql'
+      - 'supabase/preparation/test_koteka_relay_admin_settings.sql'
+      - 'supabase/preparation/koteka_external_payment_preparation.sql'
+      - 'supabase/preparation/test_koteka_external_payment_preparation.sql'
+      - 'supabase/preparation/koteka_contact_privacy.sql'
+      - 'supabase/preparation/test_koteka_contact_privacy.sql'
+      - 'supabase/preparation/koteka_push_notification_preparation.sql'
+      - 'supabase/preparation/test_koteka_push_notification_preparation.sql'
+      - 'supabase/preparation/koteka_relay_admin_staff.sql'
+      - 'supabase/preparation/test_koteka_relay_admin_staff.sql'
+      - 'supabase/preparation/test_koteka_relay_calendar.sql'
+      - 'supabase/preparation/test_koteka_relay_reservations.sql'
+      - 'supabase/preparation/fixtures/relay_reservation_schema.sql'
+      - '.github/workflows/relay-reservation-sql.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  relay-reservation-test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local-test-only
+          POSTGRES_DB: koteka_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d koteka_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install PostgreSQL client if needed
+        run: |
+          if ! command -v psql >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y postgresql-client
+          fi
+      - name: Test synthetic reservation schema and security
+        env:
+          PGHOST: localhost
+          PGPORT: '5432'
+          PGUSER: postgres
+          PGPASSWORD: local-test-only
+          PGDATABASE: koteka_test
+        run: |
+          psql -v ON_ERROR_STOP=1 \
+            -f supabase/preparation/fixtures/relay_reservation_schema.sql \
+            -f supabase/preparation/koteka_relay_reservations.sql \
+            -f supabase/preparation/koteka_relay_cash_fee.sql \
+            -f supabase/preparation/test_koteka_relay_reservations.sql \
+            -f supabase/preparation/koteka_relay_calendar.sql \
+            -f supabase/preparation/test_koteka_relay_calendar.sql \
+            -f supabase/preparation/koteka_relay_admin_settings.sql \
+            -f supabase/preparation/test_koteka_relay_admin_settings.sql \
+            -f supabase/preparation/koteka_external_payment_preparation.sql \
+            -f supabase/preparation/test_koteka_external_payment_preparation.sql \
+            -f supabase/preparation/koteka_contact_privacy.sql \
+            -f supabase/preparation/test_koteka_contact_privacy.sql \
+            -f supabase/preparation/koteka_push_notification_preparation.sql \
+            -f supabase/preparation/test_koteka_push_notification_preparation.sql \
+            -f supabase/preparation/koteka_relay_admin_staff.sql \
+            -f supabase/preparation/test_koteka_relay_admin_staff.sql

@@ -1,4 +1,5 @@
 import 'annonce_photos.dart';
+import 'koteka_property.dart';
 
 class Annonce {
   final int id;
@@ -94,6 +95,18 @@ class Annonce {
     this.promotionExpiresAt,
   });
 
+  bool get isRealEstate => isKotekaRealEstate(family);
+  bool get isRental => isKotekaRental(family, category);
+
+  String get categoryLabel {
+    final label = category.isNotEmpty ? category : family;
+    final type = itemType?.trim();
+    if (isRealEstate && type != null && type.isNotEmpty) {
+      return '$label · $type';
+    }
+    return label;
+  }
+
   bool get isService =>
       family.trim().toLowerCase() ==
       'prestations de services';
@@ -110,7 +123,7 @@ class Annonce {
       return 'Sur devis';
     }
 
-    return '$price FC';
+    return isRental ? '$price FC / mois' : '$price FC';
   }
 
   String get location {

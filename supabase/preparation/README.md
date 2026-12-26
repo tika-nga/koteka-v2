@@ -63,7 +63,7 @@ La migration de préparation preserve_conversations_on_account_deletion.sql
 détache les références d'identité du compte supprimé (y compris les auteurs
 de ses anciens messages), conserve leur texte pour l'autre participant, et
 interdit les nouveaux envois côté base. Les conversations restent visibles
-uniquement au participant encore actif. Le client compatible remplace le
+uniquement au participant encore actif, sous réserve de la durée liée à l'annonce ci-dessous. Le client compatible remplace le
 champ de saisie par une notice de lecture seule. La suppression d'une annonce
 ne supprime plus l'historique. Cette préparation ne lève pas les garde-fous
 administratifs pour les autres données (fichiers, signalements, annonces,
@@ -80,6 +80,27 @@ Le test test_admin_archive_deletion.sql vérifie aussi le parcours de suppressio
 administrateur (MFA, délai, confirmation et conservation des messages), dans
 une transaction annulée du projet isolé uniquement.
 
+
+### Délai de 30 jours à compter de la suppression de l'annonce
+La migration de préparation `annonce_conversation_retention_30_days.sql`
+s'applique après la migration de conservation des conversations. Elle
+enregistre une échéance de 720 heures lors de la suppression effective
+de l'annonce, non lors de la suppression d'un compte, de la dernière
+activité ou de la simple désactivation de l'annonce. Avant l'échéance,
+les règles d'envoi existantes restent inchangées. Après l'échéance,
+le serveur interdit l'accès et les nouveaux envois. La purge physique
+supprime les conversations échues et leurs messages par lots de 200.
+Les preuves d'un signalement non encore purgé sont protégées jusqu'au
+traitement puis à la fin de la conservation prévue. Le nettoyage ne
+touche ni les comptes ni les annonces ni les conversations liées à une
+annonce encore présente. Une ancienne conversation sans date connue
+reçoit exceptionnellement un délai entier dès la migration.
+Le test `test_annonce_conversation_retention_30_days.sql` ne doit être lancé
+que dans le projet de test vide et isolé. Le script ne planifie pas de
+tâche par défaut : activer le Cron horaire séparément après validation
+du client (avis de conservation, rafraîchissement lors de l'expiration),
+mise à jour de la politique de confidentialité et validation de mise en service.
+Le nettoyage unique des données de test avant le lancement reste distinct.
 
 ## Photos des annonces (offre gratuite)
 Le client accepte 1 à 3 photos (première photo principale, retrait avant

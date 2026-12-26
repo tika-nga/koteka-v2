@@ -4,9 +4,12 @@ import 'package:geolocator/geolocator.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import 'package:flutter_marketplace_template/models/annonce.dart';
+import 'package:flutter_marketplace_template/models/koteka_property.dart';
+import 'package:flutter_marketplace_template/models/koteka_promotion.dart';
 import 'package:flutter_marketplace_template/screens/place_screen.dart';
 import 'package:flutter_marketplace_template/views/components/filter_buttons.dart';
 import 'package:flutter_marketplace_template/adapters/app_bar.dart';
+import 'package:flutter_marketplace_template/widgets/koteka_ad_slot.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -22,6 +25,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   String? _selectedFamily;
   String? _selectedCategory;
+  String? _selectedPropertyType;
 
   int? _selectedMinPrice;
   int? _selectedMaxPrice;
@@ -81,6 +85,8 @@ class _HomeScreenState extends State<HomeScreen> {
     'Matelas',
   ],
 
+  kotekaRealEstateFamily: kotekaRealEstateTransactions,
+
   'Instruments': [
     'Guitares',
     'Pianos / Claviers',
@@ -122,6 +128,7 @@ class _HomeScreenState extends State<HomeScreen> {
   'Électronique': Icons.devices_outlined,
   'Électroménager': Icons.kitchen_outlined,
   'Maison / Ndaku': Icons.chair_outlined,
+  kotekaRealEstateFamily: Icons.apartment_outlined,
   'Instruments': Icons.music_note_outlined,
   'Matériel chantier': Icons.construction_outlined,
   'Prestations de services': Icons.handyman_outlined,
@@ -385,6 +392,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (_selectedVehicleCategory != null) {
         _selectedFamily = 'Véhicules';
         _selectedCategory = _selectedVehicleCategory;
+        _selectedPropertyType = null;
       }
 
       _userPosition = newPosition;
@@ -395,6 +403,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _selectedFamily = null;
       _selectedCategory = null;
+      _selectedPropertyType = null;
 
       _selectedMinPrice = null;
       _selectedMaxPrice = null;
@@ -534,6 +543,11 @@ class _HomeScreenState extends State<HomeScreen> {
       return false;
     }
 
+    if (_selectedFamily == kotekaRealEstateFamily &&
+        _selectedPropertyType != null &&
+        annonce['item_type']?.toString().trim() != _selectedPropertyType) {
+      return false;
+    }
     return true;
   }
 
@@ -794,6 +808,16 @@ class _HomeScreenState extends State<HomeScreen> {
         });
     }
 
+    if (kotekaSponsoredSearchEnabled && _selectedSort == 'recent') {
+      final now = DateTime.now();
+      return prioritizeSponsoredResults(
+        result,
+        isSponsored: (row) => isKotekaPromotionVisible(
+          Annonce.fromJson(row),
+          now: now,
+        ),
+      );
+    }
     return result;
   }
 
@@ -840,6 +864,8 @@ Center(
             const SizedBox(height: 20),
 
             _buildCategorySection(),
+
+            const KotekaAdSlot(placement: KotekaAdPlacement.homeTop),
 
             const SizedBox(height: 18),
 
@@ -940,15 +966,20 @@ Center(
                 }
 
                 return Column(
-                  children:
-                      annoncesFiltrees.map(
-                    (annonce) {
-                      return _buildAnnonceCard(
-                        context,
-                        annonce,
-                      );
-                    },
-                  ).toList(),
+                  children: [
+                    for (var index = 0;
+                        index < annoncesFiltrees.length;
+                        index++) ...[
+                      _buildAnnonceCard(context, annoncesFiltrees[index]),
+                      if (kotekaShouldInsertFeedAd(
+                        index: index,
+                        total: annoncesFiltrees.length,
+                      ))
+                        const KotekaAdSlot(
+                          placement: KotekaAdPlacement.homeFeed,
+                        ),
+                    ],
+                  ],
                 );
               },
             ),
@@ -1161,6 +1192,24 @@ Center(
               },
             ).toList(),
           ),
+          if (_selectedFamily == kotekaRealEstateFamily &&
+              _selectedCategory != null) ...[
+            const SizedBox(height: 8),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final type in kotekaPropertyTypesFor(_selectedCategory ?? ''))
+                  ChoiceChip(
+                    label: Text(type),
+                    selected: _selectedPropertyType == type,
+                    onSelected: (selected) => setState(() {
+                      _selectedPropertyType = selected ? type : null;
+                    }),
+                  ),
+              ],
+            ),
+          ],
         ],
       ],
     );
@@ -1183,12 +1232,29 @@ Center(
             BorderRadius.circular(14),
         onTap: () {
           setState(() {
+            _selectedPropertyType = null;
             if (selected) {
               _selectedFamily = null;
               _selectedCategory = null;
             } else {
               _selectedFamily = family;
               _selectedCategory = null;
+              if (family == kotekaRealEstateFamily) {
+                // Ne pas garder les anciens filtres véhicules lors d'une
+                // recherche de logement.
+                _selectedVehicleCategory = null;
+                _selectedBrand = null;
+                _selectedModel = null;
+                _selectedManufactureYear = null;
+                _selectedVehicleType = null;
+                _selectedFuelType = null;
+                _selectedTransmission = null;
+                _selectedMotorization = null;
+                _selectedMaxMileage = null;
+                _selectedVehicleCondition = null;
+                _selectedDoorCount = null;
+                _selectedSeatCount = null;
+              }
             }
           });
         },
@@ -1280,10 +1346,8 @@ Center(
       selected: selected,
       onSelected: (_) {
         setState(() {
-          _selectedCategory =
-              selected
-                  ? null
-                  : category;
+          _selectedCategory = selected ? null : category;
+          _selectedPropertyType = null;
         });
       },
     );
@@ -1526,6 +1590,11 @@ Center(
 
     final imageUrl =
         annonceModel.imageUrl;
+    final sponsored = isKotekaPromotionVisible(
+      annonceModel,
+      now: DateTime.now(),
+    );
+    final imageExtent = sponsored ? 136.0 : 112.0;
 
     final distance =
         _selectedDistanceKm == null
@@ -1549,8 +1618,12 @@ Center(
             Colors.black.withValues(
           alpha: 0.12,
         ),
-        borderRadius:
-            BorderRadius.circular(14),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: sponsored
+              ? BorderSide(color: Colors.orange.shade700, width: 1.8)
+              : BorderSide.none,
+        ),
         clipBehavior:
             Clip.antiAlias,
         child: InkWell(
@@ -1578,8 +1651,8 @@ Center(
                       imageUrl.isNotEmpty
                           ? Image.network(
                               imageUrl,
-                              width: 112,
-                              height: 112,
+                              width: imageExtent,
+                              height: imageExtent,
                               fit:
                                   BoxFit.cover,
                               errorBuilder: (
@@ -1587,10 +1660,10 @@ Center(
                                 error,
                                 stackTrace,
                               ) {
-                                return _imagePlaceholder();
+                                return _imagePlaceholder(size: imageExtent);
                               },
                             )
-                          : _imagePlaceholder(),
+                          : _imagePlaceholder(size: imageExtent),
                 ),
 
                 const SizedBox(width: 12),
@@ -1598,14 +1671,35 @@ Center(
                 Expanded(
                   child: ConstrainedBox(
                     constraints:
-                        const BoxConstraints(
-                      minHeight: 112,
+                        BoxConstraints(
+                      minHeight: imageExtent,
                     ),
                     child: Column(
                       crossAxisAlignment:
                           CrossAxisAlignment
                               .start,
                       children: [
+                        if (sponsored) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 7,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.orange.shade50,
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              'Sponsorisé',
+                              style: TextStyle(
+                                color: Colors.brown.shade900,
+                                fontSize: 11,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 4),
+                        ],
                         Text(
                           title,
                           maxLines: 2,
@@ -1652,9 +1746,7 @@ Center(
                             height: 5,
                           ),
                           Text(
-                            category.isNotEmpty
-                                ? category
-                                : family,
+                            annonceModel.categoryLabel,
                             maxLines: 1,
                             overflow:
                                 TextOverflow
@@ -1757,10 +1849,10 @@ Center(
     );
   }
 
-  Widget _imagePlaceholder() {
+  Widget _imagePlaceholder({required double size}) {
     return Container(
-      width: 112,
-      height: 112,
+      width: size,
+      height: size,
       color:
           Colors.grey.shade200,
       alignment:

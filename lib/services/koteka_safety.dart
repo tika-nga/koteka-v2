@@ -6,7 +6,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// are enforced in the database, not by the visibility of the buttons.
 class KotekaSafety {
   static SupabaseClient get _db => Supabase.instance.client;
-  static const termsVersion = '2026-12-21-v1';
+  static const termsVersion = '2026-12-26-v2';
 
   static Future<bool> hasAcceptedTerms() async {
     final uid = _db.auth.currentUser?.id;
