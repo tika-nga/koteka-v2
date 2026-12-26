@@ -11,6 +11,7 @@ import 'location_picker_screen.dart';
 import '../services/geocoding_service.dart';
 import '../models/annonce_photos.dart';
 import '../models/koteka_property.dart';
+import '../models/koteka_vehicle_motorization.dart';
 import '../widgets/koteka_property_form.dart';
 import '../widgets/koteka_photo_gallery.dart';
 import '../widgets/annonce_photo_slots.dart';
@@ -62,6 +63,7 @@ class _PostAdScreenState extends State<PostAdScreen> {
 
   final _addressController = TextEditingController();
 
+  final _otherMotorizationController = TextEditingController();
   final _brandController = TextEditingController();
   final _modelController = TextEditingController();
   final _yearController = TextEditingController();
@@ -194,7 +196,7 @@ class _PostAdScreenState extends State<PostAdScreen> {
 
   final List<String> _transmissions = ['Auto', 'Manuel'];
 
-  final List<String> _motorizations = [
+  final List<String> _motoMotorizations = [
     '0.8 L',
     '0.9 L',
     '1.0 L',
@@ -479,546 +481,62 @@ class _PostAdScreenState extends State<PostAdScreen> {
     ],
   };
 
-  // Motorisations courantes par modèle. La liste reste volontairement courte.
-  // "Autre motorisation" permet de couvrir les versions rares ou propres à un marché.
-  final Map<String, List<String>> _carMotorizationsByModel = {
-    'Audi|A1': ['1.0 L', '1.2 L', '1.4 L', '1.5 L', '1.6 L', '2.0 L'],
-    'Audi|A3': [
-      '1.0 L',
-      '1.2 L',
-      '1.4 L',
-      '1.5 L',
-      '1.6 L',
-      '1.8 L',
-      '1.9 L',
-      '2.0 L',
-    ],
-    'Audi|A4': [
-      '1.4 L',
-      '1.6 L',
-      '1.8 L',
-      '1.9 L',
-      '2.0 L',
-      '2.5 L',
-      '2.7 L',
-      '3.0 L',
-    ],
-    'Audi|A5': ['1.8 L', '2.0 L', '2.7 L', '3.0 L', '3.2 L'],
-    'Audi|A6': [
-      '1.8 L',
-      '1.9 L',
-      '2.0 L',
-      '2.5 L',
-      '2.7 L',
-      '3.0 L',
-      '3.2 L',
-      '4.2 L',
-    ],
-    'Audi|A8': ['2.8 L', '3.0 L', '3.2 L', '4.0 L', '4.2 L'],
-    'Audi|Q2': ['1.0 L', '1.4 L', '1.5 L', '1.6 L', '2.0 L'],
-    'Audi|Q3': ['1.4 L', '1.5 L', '2.0 L'],
-    'Audi|Q5': ['2.0 L', '3.0 L', '3.2 L'],
-    'Audi|Q7': ['3.0 L', '3.6 L', '4.2 L'],
-    'BMW|Série 1': ['1.5 L', '1.6 L', '2.0 L', '3.0 L'],
-    'BMW|Série 2': ['1.5 L', '2.0 L', '3.0 L'],
-    'BMW|Série 3': ['1.6 L', '1.8 L', '2.0 L', '2.5 L', '3.0 L'],
-    'BMW|Série 4': ['2.0 L', '3.0 L'],
-    'BMW|Série 5': ['2.0 L', '2.5 L', '3.0 L', '4.4 L'],
-    'BMW|Série 7': ['3.0 L', '4.0 L', '4.4 L'],
-    'BMW|X1': ['1.5 L', '2.0 L'],
-    'BMW|X3': ['2.0 L', '3.0 L'],
-    'BMW|X5': ['2.0 L', '3.0 L', '4.4 L'],
-    'BMW|X6': ['3.0 L', '4.4 L'],
-    'Chevrolet|Aveo': ['1.2 L', '1.4 L', '1.6 L'],
-    'Chevrolet|Captiva': ['2.0 L', '2.2 L', '2.4 L', '3.0 L'],
-    'Chevrolet|Cruze': ['1.4 L', '1.6 L', '1.8 L', '2.0 L'],
-    'Chevrolet|Spark': ['0.8 L', '1.0 L', '1.2 L'],
-    'Chevrolet|Tahoe': ['4.8 L', '5.3 L', '6.0 L'],
-    'Chevrolet|Trailblazer': ['2.5 L', '2.8 L', '3.6 L'],
-    'Chrysler|300': ['2.7 L', '3.0 L', '3.5 L', '3.6 L', '5.7 L'],
-    'Chrysler|Grand Voyager': ['2.5 L', '2.8 L', '3.3 L', '3.6 L'],
-    'Chrysler|Pacifica': ['3.5 L', '3.6 L', '4.0 L'],
-    'Chrysler|PT Cruiser': ['1.6 L', '2.0 L', '2.2 L', '2.4 L'],
-    'Chrysler|Voyager': ['2.5 L', '2.8 L', '3.3 L', '3.6 L'],
-    'Citroën|C1': ['1.0 L', '1.2 L', '1.4 L'],
-    'Citroën|C2': ['1.1 L', '1.4 L', '1.6 L'],
-    'Citroën|C3': ['1.0 L', '1.1 L', '1.2 L', '1.4 L', '1.5 L', '1.6 L'],
-    'Citroën|C4': ['1.2 L', '1.4 L', '1.5 L', '1.6 L', '2.0 L'],
-    'Citroën|C4 Picasso': ['1.2 L', '1.6 L', '2.0 L'],
-    'Citroën|C5': ['1.6 L', '1.8 L', '2.0 L', '2.2 L', '2.7 L', '3.0 L'],
-    'Citroën|Berlingo': ['1.2 L', '1.4 L', '1.5 L', '1.6 L', '1.9 L', '2.0 L'],
-    'Citroën|Jumpy': ['1.6 L', '2.0 L'],
-    'Citroën|Xsara Picasso': ['1.6 L', '1.8 L', '2.0 L'],
-    'Dacia|Duster': ['1.0 L', '1.2 L', '1.3 L', '1.5 L', '1.6 L'],
-    'Dacia|Logan': ['0.9 L', '1.0 L', '1.2 L', '1.4 L', '1.5 L', '1.6 L'],
-    'Dacia|Sandero': ['0.9 L', '1.0 L', '1.2 L', '1.4 L', '1.5 L', '1.6 L'],
-    'Dacia|Lodgy': ['1.2 L', '1.3 L', '1.5 L', '1.6 L'],
-    'Dacia|Dokker': ['1.2 L', '1.5 L', '1.6 L'],
-    'Fiat|500': ['0.9 L', '1.0 L', '1.2 L', '1.3 L', '1.4 L'],
-    'Fiat|Panda': ['0.9 L', '1.0 L', '1.1 L', '1.2 L', '1.3 L', '1.4 L'],
-    'Fiat|Punto': ['1.2 L', '1.3 L', '1.4 L', '1.6 L', '1.9 L'],
-    'Fiat|Tipo': ['1.0 L', '1.3 L', '1.4 L', '1.6 L'],
-    'Fiat|Doblo': ['1.2 L', '1.3 L', '1.4 L', '1.6 L', '1.9 L', '2.0 L'],
-    'Fiat|Ducato': ['2.0 L', '2.2 L', '2.3 L', '2.8 L', '3.0 L'],
-    'Ford|Fiesta': [
-      '1.0 L',
-      '1.1 L',
-      '1.2 L',
-      '1.3 L',
-      '1.4 L',
-      '1.5 L',
-      '1.6 L',
-    ],
-    'Ford|Focus': ['1.0 L', '1.4 L', '1.5 L', '1.6 L', '1.8 L', '2.0 L'],
-    'Ford|Mondeo': ['1.5 L', '1.6 L', '1.8 L', '2.0 L', '2.2 L', '2.5 L'],
-    'Ford|Kuga': ['1.5 L', '1.6 L', '2.0 L', '2.5 L'],
-    'Ford|EcoSport': ['1.0 L', '1.5 L', '2.0 L'],
-    'Ford|Ranger': ['2.0 L', '2.2 L', '2.5 L', '3.0 L', '3.2 L'],
-    'Ford|Transit': ['2.0 L', '2.2 L', '2.4 L', '2.5 L'],
-    'Honda|Civic': [
-      '1.0 L',
-      '1.3 L',
-      '1.4 L',
-      '1.5 L',
-      '1.6 L',
-      '1.8 L',
-      '2.0 L',
-    ],
-    'Honda|Accord': [
-      '1.5 L',
-      '1.8 L',
-      '2.0 L',
-      '2.2 L',
-      '2.4 L',
-      '3.0 L',
-      '3.5 L',
-    ],
-    'Honda|CR-V': ['1.5 L', '1.6 L', '2.0 L', '2.2 L', '2.4 L'],
-    'Honda|HR-V': ['1.5 L', '1.6 L', '1.8 L'],
-    'Honda|Jazz': ['1.2 L', '1.3 L', '1.4 L', '1.5 L'],
-    'Hyundai|i10': ['1.0 L', '1.1 L', '1.2 L'],
-    'Hyundai|i20': ['1.0 L', '1.1 L', '1.2 L', '1.4 L'],
-    'Hyundai|i30': ['1.0 L', '1.4 L', '1.5 L', '1.6 L', '2.0 L'],
-    'Hyundai|Accent': ['1.3 L', '1.4 L', '1.5 L', '1.6 L'],
-    'Hyundai|Elantra': ['1.6 L', '1.8 L', '2.0 L'],
-    'Hyundai|Tucson': ['1.6 L', '1.7 L', '2.0 L', '2.4 L', '2.7 L'],
-    'Hyundai|Santa Fe': ['2.0 L', '2.2 L', '2.4 L', '2.7 L', '3.3 L', '3.5 L'],
-    'Isuzu|D-Max': ['1.9 L', '2.5 L', '3.0 L'],
-    'Isuzu|MU-X': ['1.9 L', '2.5 L', '3.0 L'],
-    'Isuzu|Trooper': ['2.8 L', '3.0 L', '3.1 L', '3.2 L', '3.5 L'],
-    'Jeep|Cherokee': [
-      '2.0 L',
-      '2.2 L',
-      '2.4 L',
-      '2.8 L',
-      '3.2 L',
-      '3.7 L',
-      '4.0 L',
-    ],
-    'Jeep|Grand Cherokee': ['3.0 L', '3.6 L', '4.0 L', '4.7 L', '5.7 L'],
-    'Jeep|Compass': ['1.3 L', '1.4 L', '1.6 L', '2.0 L', '2.4 L'],
-    'Jeep|Renegade': ['1.0 L', '1.3 L', '1.4 L', '1.6 L', '2.0 L', '2.4 L'],
-    'Jeep|Wrangler': ['2.0 L', '2.2 L', '2.8 L', '3.6 L', '4.0 L'],
-    'Kia|Picanto': ['1.0 L', '1.1 L', '1.2 L'],
-    'Kia|Rio': ['1.0 L', '1.1 L', '1.2 L', '1.4 L', '1.5 L', '1.6 L'],
-    'Kia|Ceed': ['1.0 L', '1.4 L', '1.5 L', '1.6 L', '2.0 L'],
-    'Kia|Sportage': ['1.6 L', '1.7 L', '2.0 L', '2.4 L', '2.7 L'],
-    'Kia|Sorento': ['2.0 L', '2.2 L', '2.4 L', '2.5 L', '3.3 L', '3.5 L'],
-    'Kia|Carnival': ['2.2 L', '2.5 L', '2.9 L', '3.3 L', '3.5 L'],
-    'Land Rover|Defender': [
-      '2.0 L',
-      '2.2 L',
-      '2.4 L',
-      '2.5 L',
-      '3.0 L',
-      '3.5 L',
-      '4.0 L',
-    ],
-    'Land Rover|Discovery': [
-      '2.0 L',
-      '2.5 L',
-      '2.7 L',
-      '3.0 L',
-      '4.0 L',
-      '4.4 L',
-    ],
-    'Land Rover|Freelander': ['1.8 L', '2.0 L', '2.2 L', '2.5 L'],
-    'Land Rover|Range Rover': [
-      '2.0 L',
-      '2.5 L',
-      '3.0 L',
-      '3.5 L',
-      '4.0 L',
-      '4.4 L',
-      '5.0 L',
-    ],
-    'Land Rover|Range Rover Evoque': ['1.5 L', '2.0 L', '2.2 L'],
-    'Land Rover|Range Rover Sport': [
-      '2.0 L',
-      '2.7 L',
-      '3.0 L',
-      '3.6 L',
-      '4.2 L',
-      '4.4 L',
-      '5.0 L',
-    ],
-    'Lexus|CT': ['1.8 L'],
-    'Lexus|ES': ['2.0 L', '2.5 L', '3.0 L', '3.5 L'],
-    'Lexus|GS': ['2.0 L', '2.5 L', '3.0 L', '3.5 L', '4.3 L', '4.6 L'],
-    'Lexus|IS': ['2.0 L', '2.2 L', '2.5 L', '3.0 L', '3.5 L'],
-    'Lexus|NX': ['2.0 L', '2.5 L'],
-    'Lexus|RX': ['2.0 L', '2.7 L', '3.0 L', '3.3 L', '3.5 L'],
-    'Lexus|LX': ['4.5 L', '4.6 L', '4.7 L', '5.7 L'],
-    'Mazda|Mazda 2': ['1.3 L', '1.5 L'],
-    'Mazda|Mazda 3': ['1.5 L', '1.6 L', '2.0 L', '2.2 L', '2.3 L', '2.5 L'],
-    'Mazda|Mazda 6': ['1.8 L', '2.0 L', '2.2 L', '2.3 L', '2.5 L'],
-    'Mazda|CX-3': ['1.5 L', '2.0 L'],
-    'Mazda|CX-5': ['2.0 L', '2.2 L', '2.5 L'],
-    'Mazda|CX-7': ['2.2 L', '2.3 L', '2.5 L'],
-    'Mazda|CX-9': ['2.5 L', '3.5 L', '3.7 L'],
-    'Mazda|BT-50': ['2.2 L', '2.5 L', '3.0 L', '3.2 L'],
-    'Mercedes-Benz|Classe A': [
-      '1.3 L',
-      '1.5 L',
-      '1.6 L',
-      '1.8 L',
-      '2.0 L',
-      '2.1 L',
-    ],
-    'Mercedes-Benz|Classe B': [
-      '1.3 L',
-      '1.5 L',
-      '1.6 L',
-      '1.8 L',
-      '2.0 L',
-      '2.1 L',
-    ],
-    'Mercedes-Benz|Classe C': [
-      '1.5 L',
-      '1.6 L',
-      '1.8 L',
-      '2.0 L',
-      '2.1 L',
-      '2.2 L',
-      '2.5 L',
-      '3.0 L',
-    ],
-    'Mercedes-Benz|Classe E': [
-      '1.8 L',
-      '2.0 L',
-      '2.1 L',
-      '2.2 L',
-      '2.7 L',
-      '3.0 L',
-      '3.2 L',
-      '3.5 L',
-    ],
-    'Mercedes-Benz|Classe S': [
-      '2.8 L',
-      '3.0 L',
-      '3.2 L',
-      '3.5 L',
-      '4.0 L',
-      '4.7 L',
-      '5.0 L',
-      '5.5 L',
-    ],
-    'Mercedes-Benz|CLA': ['1.3 L', '1.6 L', '2.0 L', '2.1 L'],
-    'Mercedes-Benz|CLS': ['2.1 L', '3.0 L', '3.5 L', '4.7 L', '5.5 L'],
-    'Mercedes-Benz|GLA': ['1.3 L', '1.6 L', '2.0 L', '2.1 L'],
-    'Mercedes-Benz|GLC': ['2.0 L', '2.1 L', '2.2 L', '3.0 L'],
-    'Mercedes-Benz|GLE': ['2.0 L', '2.1 L', '3.0 L', '3.5 L', '4.7 L'],
-    'Mercedes-Benz|GLS': ['3.0 L', '4.0 L', '4.7 L', '5.5 L'],
-    'Mercedes-Benz|Vito': ['1.6 L', '2.0 L', '2.1 L', '2.2 L'],
-    'Mercedes-Benz|Sprinter': ['2.1 L', '2.2 L', '2.7 L', '3.0 L'],
-    'Mitsubishi|Colt': ['1.1 L', '1.3 L', '1.5 L'],
-    'Mitsubishi|Lancer': ['1.3 L', '1.5 L', '1.6 L', '1.8 L', '2.0 L'],
-    'Mitsubishi|ASX': ['1.6 L', '1.8 L', '2.0 L', '2.2 L'],
-    'Mitsubishi|Outlander': ['2.0 L', '2.2 L', '2.4 L', '3.0 L'],
-    'Mitsubishi|Pajero': ['2.5 L', '2.8 L', '3.0 L', '3.2 L', '3.5 L', '3.8 L'],
-    'Mitsubishi|L200': ['2.4 L', '2.5 L', '2.8 L'],
-    'Nissan|Micra': [
-      '0.9 L',
-      '1.0 L',
-      '1.2 L',
-      '1.3 L',
-      '1.4 L',
-      '1.5 L',
-      '1.6 L',
-    ],
-    'Nissan|Juke': ['1.0 L', '1.2 L', '1.5 L', '1.6 L'],
-    'Nissan|Qashqai': ['1.2 L', '1.3 L', '1.5 L', '1.6 L', '2.0 L'],
-    'Nissan|X-Trail': ['1.3 L', '1.6 L', '1.7 L', '2.0 L', '2.2 L', '2.5 L'],
-    'Nissan|Pathfinder': ['2.5 L', '3.0 L', '3.5 L', '4.0 L'],
-    'Nissan|Patrol': ['2.8 L', '3.0 L', '4.2 L', '4.5 L', '4.8 L', '5.6 L'],
-    'Nissan|Navara': ['2.3 L', '2.5 L', '3.0 L'],
-    'Nissan|Primastar': ['1.6 L', '2.0 L', '2.5 L'],
-    'Opel|Corsa': [
-      '1.0 L',
-      '1.2 L',
-      '1.3 L',
-      '1.4 L',
-      '1.5 L',
-      '1.6 L',
-      '1.7 L',
-    ],
-    'Opel|Astra': [
-      '1.0 L',
-      '1.2 L',
-      '1.3 L',
-      '1.4 L',
-      '1.5 L',
-      '1.6 L',
-      '1.7 L',
-      '1.8 L',
-      '1.9 L',
-      '2.0 L',
-    ],
-    'Opel|Insignia': ['1.4 L', '1.5 L', '1.6 L', '2.0 L', '2.8 L'],
-    'Opel|Meriva': ['1.3 L', '1.4 L', '1.6 L', '1.7 L'],
-    'Opel|Zafira': [
-      '1.4 L',
-      '1.6 L',
-      '1.7 L',
-      '1.8 L',
-      '1.9 L',
-      '2.0 L',
-      '2.2 L',
-    ],
-    'Opel|Mokka': ['1.2 L', '1.4 L', '1.5 L', '1.6 L', '1.7 L'],
-    'Opel|Vivaro': ['1.6 L', '1.9 L', '2.0 L', '2.5 L'],
-    'Peugeot|108': ['1.0 L', '1.2 L'],
-    'Peugeot|206': ['1.1 L', '1.4 L', '1.6 L', '1.9 L', '2.0 L'],
-    'Peugeot|207': ['1.4 L', '1.6 L'],
-    'Peugeot|208': ['1.0 L', '1.2 L', '1.4 L', '1.5 L', '1.6 L'],
-    'Peugeot|307': ['1.4 L', '1.6 L', '2.0 L'],
-    'Peugeot|308': ['1.2 L', '1.5 L', '1.6 L', '2.0 L'],
-    'Peugeot|407': ['1.6 L', '1.8 L', '2.0 L', '2.2 L', '2.7 L', '3.0 L'],
-    'Peugeot|508': ['1.2 L', '1.5 L', '1.6 L', '2.0 L', '2.2 L'],
-    'Peugeot|2008': ['1.2 L', '1.5 L', '1.6 L'],
-    'Peugeot|3008': ['1.2 L', '1.5 L', '1.6 L', '2.0 L'],
-    'Peugeot|5008': ['1.2 L', '1.5 L', '1.6 L', '2.0 L'],
-    'Peugeot|Partner': ['1.2 L', '1.5 L', '1.6 L', '1.9 L', '2.0 L'],
-    'Peugeot|Expert': ['1.6 L', '2.0 L'],
-    'Peugeot|Boxer': ['2.0 L', '2.2 L', '2.5 L', '2.8 L', '3.0 L'],
-    'Renault|Twingo': ['0.9 L', '1.0 L', '1.2 L', '1.6 L'],
-    'Renault|Clio': [
-      '0.9 L',
-      '1.0 L',
-      '1.2 L',
-      '1.4 L',
-      '1.5 L',
-      '1.6 L',
-      '2.0 L',
-    ],
-    'Renault|Mégane': [
-      '1.2 L',
-      '1.3 L',
-      '1.4 L',
-      '1.5 L',
-      '1.6 L',
-      '1.9 L',
-      '2.0 L',
-    ],
-    'Renault|Laguna': [
-      '1.5 L',
-      '1.6 L',
-      '1.8 L',
-      '1.9 L',
-      '2.0 L',
-      '2.2 L',
-      '3.0 L',
-    ],
-    'Renault|Scénic': [
-      '1.2 L',
-      '1.3 L',
-      '1.4 L',
-      '1.5 L',
-      '1.6 L',
-      '1.9 L',
-      '2.0 L',
-    ],
-    'Renault|Captur': ['0.9 L', '1.0 L', '1.2 L', '1.3 L', '1.5 L', '1.6 L'],
-    'Renault|Kadjar': ['1.2 L', '1.3 L', '1.5 L', '1.6 L', '1.7 L'],
-    'Renault|Koleos': ['1.6 L', '1.7 L', '2.0 L', '2.5 L'],
-    'Renault|Kangoo': ['1.2 L', '1.3 L', '1.4 L', '1.5 L', '1.6 L', '1.9 L'],
-    'Renault|Trafic': ['1.6 L', '1.9 L', '2.0 L', '2.5 L'],
-    'Renault|Master': ['2.3 L', '2.5 L', '2.8 L', '3.0 L'],
-    'Seat|Ibiza': [
-      '1.0 L',
-      '1.2 L',
-      '1.4 L',
-      '1.5 L',
-      '1.6 L',
-      '1.9 L',
-      '2.0 L',
-    ],
-    'Seat|Leon': [
-      '1.0 L',
-      '1.2 L',
-      '1.4 L',
-      '1.5 L',
-      '1.6 L',
-      '1.8 L',
-      '1.9 L',
-      '2.0 L',
-    ],
-    'Seat|Toledo': ['1.2 L', '1.4 L', '1.6 L', '1.8 L', '1.9 L', '2.0 L'],
-    'Seat|Altea': ['1.2 L', '1.4 L', '1.6 L', '1.8 L', '1.9 L', '2.0 L'],
-    'Seat|Ateca': ['1.0 L', '1.4 L', '1.5 L', '1.6 L', '2.0 L'],
-    'Škoda|Fabia': ['1.0 L', '1.2 L', '1.4 L', '1.6 L', '1.9 L', '2.0 L'],
-    'Škoda|Octavia': [
-      '1.0 L',
-      '1.2 L',
-      '1.4 L',
-      '1.5 L',
-      '1.6 L',
-      '1.8 L',
-      '1.9 L',
-      '2.0 L',
-    ],
-    'Škoda|Superb': [
-      '1.4 L',
-      '1.5 L',
-      '1.6 L',
-      '1.8 L',
-      '1.9 L',
-      '2.0 L',
-      '2.5 L',
-      '2.8 L',
-      '3.6 L',
-    ],
-    'Škoda|Karoq': ['1.0 L', '1.5 L', '1.6 L', '2.0 L'],
-    'Škoda|Kodiaq': ['1.4 L', '1.5 L', '2.0 L'],
-    'Subaru|Impreza': ['1.5 L', '1.6 L', '2.0 L', '2.5 L'],
-    'Subaru|Legacy': ['2.0 L', '2.5 L', '3.0 L', '3.6 L'],
-    'Subaru|Forester': ['2.0 L', '2.5 L'],
-    'Subaru|Outback': ['2.0 L', '2.5 L', '3.0 L', '3.6 L'],
-    'Subaru|XV': ['1.6 L', '2.0 L'],
-    'Suzuki|Alto': ['0.8 L', '1.0 L', '1.1 L'],
-    'Suzuki|Swift': ['1.0 L', '1.2 L', '1.3 L', '1.4 L', '1.5 L', '1.6 L'],
-    'Suzuki|Vitara': ['1.0 L', '1.4 L', '1.6 L', '1.9 L', '2.0 L'],
-    'Suzuki|Grand Vitara': [
-      '1.6 L',
-      '1.9 L',
-      '2.0 L',
-      '2.4 L',
-      '2.5 L',
-      '2.7 L',
-      '3.2 L',
-    ],
-    'Suzuki|Jimny': ['1.3 L', '1.5 L'],
-    'Suzuki|SX4': ['1.5 L', '1.6 L', '1.9 L', '2.0 L'],
-    'Toyota|Aygo': ['1.0 L', '1.2 L'],
-    'Toyota|Yaris': ['1.0 L', '1.3 L', '1.4 L', '1.5 L', '1.8 L'],
-    'Toyota|Corolla': [
-      '1.2 L',
-      '1.3 L',
-      '1.4 L',
-      '1.5 L',
-      '1.6 L',
-      '1.8 L',
-      '2.0 L',
-    ],
-    'Toyota|Avensis': ['1.6 L', '1.8 L', '2.0 L', '2.2 L', '2.4 L'],
-    'Toyota|Camry': ['2.0 L', '2.4 L', '2.5 L', '3.0 L', '3.5 L'],
-    'Toyota|RAV4': ['1.8 L', '2.0 L', '2.2 L', '2.4 L', '2.5 L'],
-    'Toyota|Land Cruiser': [
-      '2.4 L',
-      '2.8 L',
-      '3.0 L',
-      '4.0 L',
-      '4.2 L',
-      '4.5 L',
-      '4.6 L',
-      '4.7 L',
-    ],
-    'Toyota|Prado': ['2.7 L', '2.8 L', '3.0 L', '3.4 L', '4.0 L'],
-    'Toyota|Fortuner': ['2.4 L', '2.7 L', '2.8 L', '3.0 L', '4.0 L'],
-    'Toyota|Hilux': [
-      '2.0 L',
-      '2.4 L',
-      '2.5 L',
-      '2.7 L',
-      '2.8 L',
-      '3.0 L',
-      '4.0 L',
-    ],
-    'Toyota|Hiace': ['2.0 L', '2.4 L', '2.5 L', '2.7 L', '2.8 L', '3.0 L'],
-    'Volkswagen|Polo': [
-      '1.0 L',
-      '1.2 L',
-      '1.4 L',
-      '1.5 L',
-      '1.6 L',
-      '1.9 L',
-      '2.0 L',
-    ],
-    'Volkswagen|Golf': [
-      '1.0 L',
-      '1.2 L',
-      '1.4 L',
-      '1.5 L',
-      '1.6 L',
-      '1.8 L',
-      '1.9 L',
-      '2.0 L',
-      '2.3 L',
-      '2.5 L',
-      '2.8 L',
-      '3.2 L',
-    ],
-    'Volkswagen|Passat': [
-      '1.4 L',
-      '1.5 L',
-      '1.6 L',
-      '1.8 L',
-      '1.9 L',
-      '2.0 L',
-      '2.3 L',
-      '2.5 L',
-      '2.8 L',
-      '3.2 L',
-      '3.6 L',
-    ],
-    'Volkswagen|Touran': ['1.2 L', '1.4 L', '1.5 L', '1.6 L', '1.9 L', '2.0 L'],
-    'Volkswagen|Tiguan': ['1.4 L', '1.5 L', '2.0 L'],
-    'Volkswagen|Touareg': [
-      '2.5 L',
-      '3.0 L',
-      '3.2 L',
-      '3.6 L',
-      '4.2 L',
-      '5.0 L',
-    ],
-    'Volkswagen|Caddy': ['1.0 L', '1.2 L', '1.4 L', '1.6 L', '1.9 L', '2.0 L'],
-    'Volkswagen|Transporter': ['1.9 L', '2.0 L', '2.4 L', '2.5 L', '3.2 L'],
-    'Volvo|S40': ['1.6 L', '1.8 L', '1.9 L', '2.0 L', '2.4 L', '2.5 L'],
-    'Volvo|S60': ['1.5 L', '1.6 L', '2.0 L', '2.4 L', '2.5 L', '3.0 L'],
-    'Volvo|S80': [
-      '1.6 L',
-      '2.0 L',
-      '2.4 L',
-      '2.5 L',
-      '2.9 L',
-      '3.0 L',
-      '3.2 L',
-      '4.4 L',
-    ],
-    'Volvo|V40': ['1.5 L', '1.6 L', '2.0 L'],
-    'Volvo|V60': ['1.5 L', '1.6 L', '2.0 L', '2.4 L'],
-    'Volvo|XC40': ['1.5 L', '2.0 L'],
-    'Volvo|XC60': ['2.0 L', '2.4 L', '2.5 L', '3.0 L'],
-    'Volvo|XC90': ['2.0 L', '2.4 L', '2.5 L', '2.9 L', '3.2 L', '4.4 L'],
-  };
+  List<String> _motorizationOptionsForVehicle() => vehicleMotorizationOptions(
+    category: _selectedCategory,
+    fuel: _selectedFuel,
+    brand: _selectedCarBrand,
+    model: _selectedCarModel,
+    requireModel: true,
+  );
 
-  List<String> _motorizationOptionsForCar() {
-    if (_selectedCarBrand == null || _selectedCarModel == null)
-      return <String>[];
-    if (_selectedCarModel == 'Autre') return const ['Autre motorisation'];
-    final key = '$_selectedCarBrand|$_selectedCarModel';
-    final values = _carMotorizationsByModel[key] ?? const <String>[];
-    return [...values, 'Autre motorisation'];
+  void _clearMotorization() {
+    _selectedMotorization = null;
+    _otherMotorizationController.clear();
+  }
+
+  String? get _resolvedMotorization {
+    if (!_motorizationOptionsForVehicle().contains(_selectedMotorization)) {
+      return null;
+    }
+    if (_selectedMotorization == otherMotorization) {
+      return normalizeVehicleDisplacement(_otherMotorizationController.text);
+    }
+    return _selectedMotorization;
+  }
+
+  List<Widget> _vehicleMotorizationFields() {
+    final options = _motorizationOptionsForVehicle();
+    return [
+      DropdownButtonFormField<String>(
+        key: ValueKey(('motorization', _selectedCategory, _selectedCarBrand,
+            _selectedCarModel, _selectedFuel)),
+        value: options.contains(_selectedMotorization) ? _selectedMotorization : null,
+        isExpanded: true,
+        decoration: _decoration(
+          label: 'Motorisation',
+          hint: options.isEmpty
+              ? (_isCar && _selectedCarModel == null
+                  ? 'Choisissez d’abord le modèle'
+                  : 'Choisissez d’abord le carburant')
+              : null,
+        ),
+        items: options
+            .map((v) => DropdownMenuItem(value: v, child: Text(v)))
+            .toList(),
+        onChanged: options.isEmpty ? null : (value) => setState(() {
+          _selectedMotorization = value;
+          _otherMotorizationController.clear();
+        }),
+      ),
+      if (_selectedMotorization == otherMotorization) ...[
+        _space(),
+        TextField(
+          controller: _otherMotorizationController,
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          decoration: _decoration(label: 'Cylindrée en litres', hint: 'Ex : 2,7'),
+        ),
+      ],
+    ];
   }
 
   final List<String> _consoles = [
@@ -1076,6 +594,7 @@ class _PostAdScreenState extends State<PostAdScreen> {
     _descriptionController.dispose();
     _neighborhoodController.dispose();
     _addressController.dispose();
+    _otherMotorizationController.dispose();
     _brandController.dispose();
     _modelController.dispose();
     _yearController.dispose();
@@ -1139,10 +658,11 @@ class _PostAdScreenState extends State<PostAdScreen> {
 
   Widget _fuelField() {
     return DropdownButtonFormField<String>(
+      key: ValueKey(('fuel', _selectedCategory)),
       value: _selectedFuel,
       isExpanded: true,
       decoration: _decoration(
-        label: _isCar || _isTruck ? 'Énergie' : 'Carburant',
+        label: 'Carburant',
       ),
       items:
           _fuels
@@ -1150,6 +670,9 @@ class _PostAdScreenState extends State<PostAdScreen> {
               .toList(),
       onChanged: (value) {
         setState(() {
+          if (_selectedFuel != value && (_isCar || _isTruck)) {
+            _clearMotorization();
+          }
           _selectedFuel = value;
         });
       },
@@ -1221,7 +744,6 @@ class _PostAdScreenState extends State<PostAdScreen> {
           _selectedCarBrand == null
               ? <String>[]
               : (_carModelsByBrand[_selectedCarBrand] ?? <String>[]);
-      final motorizationOptions = _motorizationOptionsForCar();
 
       return [
         DropdownButtonFormField<String>(
@@ -1239,7 +761,7 @@ class _PostAdScreenState extends State<PostAdScreen> {
             setState(() {
               _selectedCarBrand = value;
               _selectedCarModel = null;
-              _selectedMotorization = null;
+              _clearMotorization();
               _brandController.text = value ?? '';
               _modelController.clear();
             });
@@ -1247,6 +769,7 @@ class _PostAdScreenState extends State<PostAdScreen> {
         ),
         _space(),
         DropdownButtonFormField<String>(
+          key: ValueKey(('car-model', _selectedCarBrand)),
           value: _selectedCarModel,
           isExpanded: true,
           decoration: _decoration(label: 'Modèle'),
@@ -1263,7 +786,7 @@ class _PostAdScreenState extends State<PostAdScreen> {
                   : (value) {
                     setState(() {
                       _selectedCarModel = value;
-                      _selectedMotorization = null;
+                      _clearMotorization();
                       _modelController.text = value ?? '';
                     });
                   },
@@ -1275,19 +798,9 @@ class _PostAdScreenState extends State<PostAdScreen> {
           number: true,
         ),
         _space(),
-        DropdownButtonFormField<String>(
-          value: _selectedMotorization,
-          isExpanded: true,
-          decoration: _decoration(label: 'Motorisation'),
-          items:
-              motorizationOptions
-                  .map((v) => DropdownMenuItem(value: v, child: Text(v)))
-                  .toList(),
-          onChanged:
-              _selectedCarModel == null
-                  ? null
-                  : (value) => setState(() => _selectedMotorization = value),
-        ),
+        _fuelField(),
+        _space(),
+        ..._vehicleMotorizationFields(),
         _space(),
         DropdownButtonFormField<String>(
           value: _selectedVehicleType,
@@ -1299,8 +812,6 @@ class _PostAdScreenState extends State<PostAdScreen> {
                   .toList(),
           onChanged: (value) => setState(() => _selectedVehicleType = value),
         ),
-        _space(),
-        _fuelField(),
         _space(),
         DropdownButtonFormField<String>(
           value: _selectedTransmission,
@@ -1354,18 +865,9 @@ class _PostAdScreenState extends State<PostAdScreen> {
         _space(),
         _textField(controller: _yearController, label: 'Année', number: true),
         _space(),
-        DropdownButtonFormField<String>(
-          value: _selectedMotorization,
-          isExpanded: true,
-          decoration: _decoration(label: 'Motorisation'),
-          items:
-              _motorizations
-                  .map((v) => DropdownMenuItem(value: v, child: Text(v)))
-                  .toList(),
-          onChanged: (value) => setState(() => _selectedMotorization = value),
-        ),
-        _space(),
         _fuelField(),
+        _space(),
+        ..._vehicleMotorizationFields(),
         _space(),
         _textField(
           controller: _mileageController,
@@ -1406,7 +908,7 @@ class _PostAdScreenState extends State<PostAdScreen> {
           isExpanded: true,
           decoration: _decoration(label: 'Motorisation'),
           items:
-              _motorizations
+              _motoMotorizations
                   .map((v) => DropdownMenuItem(value: v, child: Text(v)))
                   .toList(),
           onChanged: (value) => setState(() => _selectedMotorization = value),
@@ -1532,6 +1034,7 @@ class _PostAdScreenState extends State<PostAdScreen> {
 
   void _resetSpecificFields() {
     _propertyDetails = const KotekaPropertyDetails();
+    _clearMotorization();
     _brandController.clear();
     _modelController.clear();
     _yearController.clear();
@@ -1572,16 +1075,18 @@ class _PostAdScreenState extends State<PostAdScreen> {
         _showMessage('Veuillez saisir une année-modèle valide.');
         return false;
       }
-      if (_selectedMotorization == null) {
-        _showMessage('Veuillez choisir la motorisation.');
+      if (_selectedFuel == null) {
+        _showMessage('Veuillez choisir le carburant.');
+        return false;
+      }
+      if (_resolvedMotorization == null) {
+        _showMessage(_selectedMotorization == otherMotorization
+            ? 'Veuillez saisir une cylindrée valide en litres.'
+            : 'Veuillez choisir la motorisation.');
         return false;
       }
       if (_selectedVehicleType == null) {
         _showMessage('Veuillez choisir le type de véhicule.');
-        return false;
-      }
-      if (_selectedFuel == null) {
-        _showMessage('Veuillez choisir l’énergie.');
         return false;
       }
       if (_selectedTransmission == null) {
@@ -1608,11 +1113,19 @@ class _PostAdScreenState extends State<PostAdScreen> {
     }
 
     if (_isTruck) {
+      if (_selectedFuel == null) {
+        _showMessage('Veuillez choisir le carburant.');
+        return false;
+      }
+      if (_resolvedMotorization == null) {
+        _showMessage(_selectedMotorization == otherMotorization
+            ? 'Veuillez saisir une cylindrée valide en litres.'
+            : 'Veuillez choisir la motorisation.');
+        return false;
+      }
       if (_brandController.text.trim().isEmpty ||
           _modelController.text.trim().isEmpty ||
           int.tryParse(_yearController.text.trim()) == null ||
-          _selectedMotorization == null ||
-          _selectedFuel == null ||
           int.tryParse(_mileageController.text.trim()) == null ||
           _selectedCondition == null ||
           _selectedSeatCount == null) {
@@ -1787,7 +1300,9 @@ class _PostAdScreenState extends State<PostAdScreen> {
               brand: _brandController.text.trim(),
               model: _modelController.text.trim(),
               manufactureYear: int.tryParse(_yearController.text.trim()),
-              motorization: _selectedMotorization ?? '',
+              motorization: (_isCar || _isTruck
+                   ? _resolvedMotorization
+                   : _selectedMotorization) ?? '',
               fuelType: _selectedFuel ?? '',
               mileage: int.tryParse(_mileageController.text.trim()),
               itemCondition: _selectedCondition ?? '',
@@ -2574,10 +2089,10 @@ class _ReviewAdScreenState extends State<ReviewAdScreen> {
             if (widget.manufactureYear != null)
               _row('Année', widget.manufactureYear.toString()),
 
+            if (widget.fuelType.isNotEmpty) _row('Carburant', widget.fuelType),
+
             if (widget.motorization.isNotEmpty)
               _row('Motorisation', widget.motorization),
-
-            if (widget.fuelType.isNotEmpty) _row('Carburant', widget.fuelType),
 
             if (widget.vehicleType.isNotEmpty)
               _row('Type de véhicule', widget.vehicleType),

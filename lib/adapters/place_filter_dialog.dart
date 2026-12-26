@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../models/koteka_vehicle_motorization.dart';
 
 class KotekaFilterResult {
   final int? minPrice;
@@ -98,6 +99,7 @@ class _FilterState extends State<Filter> {
   late final TextEditingController _maxPriceController;
   late final TextEditingController _yearController;
   late final TextEditingController _maxMileageController;
+  final _otherMotorizationController = TextEditingController();
 
   String? _selectedCity;
   String? _selectedCommune;
@@ -123,13 +125,6 @@ class _FilterState extends State<Filter> {
     'Essence', 'Gasoil', 'Hybride', 'Électrique', 'GPL',
   ];
   final List<String> _transmissions = ['Auto', 'Manuel'];
-  final List<String> _motorizations = [
-    '0.8 L','0.9 L','1.0 L','1.1 L','1.2 L','1.3 L','1.4 L','1.5 L',
-    '1.6 L','1.7 L','1.8 L','1.9 L','2.0 L','2.2 L','2.3 L','2.4 L',
-    '2.5 L','2.7 L','2.8 L','3.0 L','3.2 L','3.5 L','3.6 L','4.0 L',
-    '4.2 L','4.4 L','4.5 L','4.6 L','5.0 L','5.5 L','6.0 L',
-    'Électrique','Autre motorisation',
-  ];
   final List<String> _conditions = [
     'Neuf', 'Comme neuf', 'Bon état', 'État correct', 'Pour pièces',
   ];
@@ -195,7 +190,13 @@ class _FilterState extends State<Filter> {
     _maxPriceController.dispose();
     _yearController.dispose();
     _maxMileageController.dispose();
+    _otherMotorizationController.dispose();
     super.dispose();
+  }
+
+  void _clearMotorization() {
+    _motorization = null;
+    _otherMotorizationController.clear();
   }
 
   void _applyFilter() {
@@ -206,6 +207,17 @@ class _FilterState extends State<Filter> {
         content: Text('Le prix maximum ne peut pas être inférieur au prix minimum.'),
       ));
       return;
+    }
+    String? selectedMotorization = _motorization;
+    if (_motorization == otherMotorization &&
+        _otherMotorizationController.text.trim().isNotEmpty) {
+      selectedMotorization = normalizeVehicleDisplacement(_otherMotorizationController.text);
+      if (selectedMotorization == null) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
+          content: Text('Veuillez saisir une cylindrée valide en litres.'),
+        ));
+        return;
+      }
     }
     Navigator.of(context).pop(KotekaFilterResult(
       minPrice: minPrice,
@@ -220,7 +232,7 @@ class _FilterState extends State<Filter> {
       vehicleType: _vehicleType,
       fuelType: _fuelType,
       transmission: _transmission,
-      motorization: _motorization,
+      motorization: selectedMotorization,
       maxMileage: int.tryParse(_maxMileageController.text.trim()),
       vehicleCondition: _vehicleCondition,
       doorCount: _doorCount,
@@ -230,8 +242,9 @@ class _FilterState extends State<Filter> {
 
   void _resetFilter() => Navigator.of(context).pop(const KotekaFilterResult());
 
-  Widget _drop<T>(String label, T? value, List<T> values, ValueChanged<T?> onChanged) {
+  Widget _drop<T>(String label, T? value, List<T> values, ValueChanged<T?> onChanged, {Key? key}) {
     return DropdownButtonFormField<T>(
+      key: key,
       value: value,
       isExpanded: true,
       decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
@@ -247,6 +260,12 @@ class _FilterState extends State<Filter> {
     final isTruck = _vehicleCategory == 'Camions';
     final seatValues = isTruck ? <int>[2, 3] : <int>[2, 4, 5, 6, 7];
     final modelValues = _brand == null ? <String>[] : (_modelsByBrand[_brand] ?? <String>[]);
+    final motorizationOptions = vehicleMotorizationOptions(
+      category: _vehicleCategory,
+      fuel: _fuelType,
+      brand: _brand,
+      model: _model,
+    );
 
     return Padding(
       padding: const EdgeInsets.all(18),
@@ -264,22 +283,61 @@ class _FilterState extends State<Filter> {
           Expanded(child: TextField(controller: _maxPriceController, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly], decoration: const InputDecoration(labelText: 'Maximum', border: OutlineInputBorder()))),
         ]),
         const SizedBox(height: 20),
-        _drop<String>('Catégorie véhicule', _vehicleCategory, _vehicleCategories, (v) => setState(() { _vehicleCategory = v; _doorCount = null; _seatCount = null; })),
+        _drop<String>('Catégorie véhicule', _vehicleCategory, _vehicleCategories, (v) => setState(() {
+          _vehicleCategory = v;
+          _brand = null;
+          _model = null;
+          _fuelType = null;
+          _vehicleType = null;
+          _transmission = null;
+          _doorCount = null;
+          _seatCount = null;
+          _clearMotorization();
+        })),
         if (isCar || isTruck) ...[
           const SizedBox(height: 14),
-          _drop<String>('Marque', _brand, _modelsByBrand.keys.toList(), (v) => setState(() { _brand = v; _model = null; })),
+          _drop<String>('Marque', _brand, _modelsByBrand.keys.toList(), (v) => setState(() {
+            _brand = v;
+            _model = null;
+            _clearMotorization();
+          }), key: ValueKey(('brand', _vehicleCategory))),
           const SizedBox(height: 14),
-          DropdownButtonFormField<String>(value: modelValues.contains(_model) ? _model : null, isExpanded: true, decoration: const InputDecoration(labelText: 'Modèle', border: OutlineInputBorder()), items: modelValues.map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: _brand == null ? null : (v) => setState(() => _model = v)),
+          DropdownButtonFormField<String>(key: ValueKey(('model', _vehicleCategory, _brand)), value: modelValues.contains(_model) ? _model : null, isExpanded: true, decoration: const InputDecoration(labelText: 'Modèle', border: OutlineInputBorder()), items: modelValues.map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(), onChanged: _brand == null ? null : (v) => setState(() { _model = v; _clearMotorization(); })),
           const SizedBox(height: 14),
           TextField(controller: _yearController, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly], decoration: const InputDecoration(labelText: 'Année-Modèle', border: OutlineInputBorder())),
           const SizedBox(height: 14),
-          _drop<String>('Type de véhicule', _vehicleType, _vehicleTypes, (v) => setState(() => _vehicleType = v)),
+          _drop<String>('Type de véhicule', _vehicleType, _vehicleTypes, (v) => setState(() => _vehicleType = v), key: ValueKey(('type', _vehicleCategory))),
           const SizedBox(height: 14),
-          _drop<String>('Énergie', _fuelType, _fuels, (v) => setState(() => _fuelType = v)),
+          _drop<String>('Carburant', _fuelType, _fuels, (v) => setState(() {
+            _fuelType = v;
+            _clearMotorization();
+          }), key: ValueKey(('fuel', _vehicleCategory))),
           const SizedBox(height: 14),
-          _drop<String>('Boîte de vitesse', _transmission, _transmissions, (v) => setState(() => _transmission = v)),
+          DropdownButtonFormField<String>(
+            key: ValueKey(('motorization', _vehicleCategory, _brand, _model, _fuelType)),
+            value: motorizationOptions.contains(_motorization) ? _motorization : null,
+            isExpanded: true,
+            decoration: InputDecoration(
+              labelText: 'Motorisation',
+              hintText: motorizationOptions.isEmpty ? 'Choisissez d’abord le carburant' : null,
+              border: const OutlineInputBorder(),
+            ),
+            items: motorizationOptions.map((v) => DropdownMenuItem(value: v, child: Text(v))).toList(),
+            onChanged: motorizationOptions.isEmpty ? null : (v) => setState(() {
+              _motorization = v;
+              _otherMotorizationController.clear();
+            }),
+          ),
+          if (_motorization == otherMotorization) ...[
+            const SizedBox(height: 14),
+            TextField(
+              controller: _otherMotorizationController,
+              keyboardType: const TextInputType.numberWithOptions(decimal: true),
+              decoration: const InputDecoration(labelText: 'Cylindrée en litres', hintText: 'Ex : 2,7', border: OutlineInputBorder()),
+            ),
+          ],
           const SizedBox(height: 14),
-          _drop<String>('Motorisation', _motorization, _motorizations, (v) => setState(() => _motorization = v)),
+          _drop<String>('Boîte de vitesse', _transmission, _transmissions, (v) => setState(() => _transmission = v), key: ValueKey(('transmission', _vehicleCategory))),
           const SizedBox(height: 14),
           TextField(controller: _maxMileageController, keyboardType: TextInputType.number, inputFormatters: [FilteringTextInputFormatter.digitsOnly], decoration: const InputDecoration(labelText: 'Kilométrage maximum', border: OutlineInputBorder())),
           const SizedBox(height: 14),
@@ -289,7 +347,7 @@ class _FilterState extends State<Filter> {
             _drop<int>('Nombre de portes', _doorCount, const [3, 5], (v) => setState(() => _doorCount = v)),
           ],
           const SizedBox(height: 14),
-          _drop<int>('Nombre de places', seatValues.contains(_seatCount) ? _seatCount : null, seatValues, (v) => setState(() => _seatCount = v)),
+          _drop<int>('Nombre de places', seatValues.contains(_seatCount) ? _seatCount : null, seatValues, (v) => setState(() => _seatCount = v), key: ValueKey(('seats', _vehicleCategory))),
         ],
         const SizedBox(height: 22),
         Text('Distance', style: TextStyle(fontSize: 18, fontWeight: FontWeight.w600, color: primaryColor)),
