@@ -34,7 +34,7 @@ jobs:
           node-version: '22'
 
       - name: Tester le nettoyage photo sans réseau
-        run: node --test supabase/functions/koteka-expired-photo-cleanup/worker.test.mjs
+        run: node --test supabase/functions/koteka-expired-photo-cleanup/*.test.mjs
 
       - name: Installer Java
         uses: actions/setup-java@v4

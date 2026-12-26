@@ -26,8 +26,8 @@ Sécurité :
   de 30 jours. Les échecs et cas à revoir restent disponibles.
 - Uniquement l'API Storage remove avec un seul chemin précis, jamais suppression
   SQL de storage.objects ou vidage de bucket depuis le worker.
-- RPC uniquement via service_role, invocation POST par secret dédié et
-  activation explicite de KOTEKA_PHOTO_CLEANUP_ENABLED=true. Pas de clé
+- RPC uniquement via service_role, invocation POST par secret dédié
+  de 64 caractères généré dans Vault et vérifié par condensat via RPC service_role, gateway JWT. Pas de clé
   dans le client, le dépôt, ou les logs. Cinq fichiers maximum par appel,
   délais réseau bornés, reprise sur expiration de bail, huit tentatives
   avant revue. Le succès est confirmé par l'absence de métadonnée.
@@ -50,9 +50,7 @@ Le 25/12/2026, la suppression réelle a été testée dans le projet isolé avec
    la réservation, l'absence de l'objet via l'API, la protection d'une
    seconde référence et les échecs/reprises. Tester l'accès client
    refusé aux RPC. Ne jamais injecter des lignes dans storage.objects.
-3. Déployer la fonction désactivée, configurer un secret aléatoire
-   de plus de 32 caractères dans les secrets serveur et dans Vault
-   pour l'ordonnanceur, puis activer uniquement après validation.
+3. Appliquer koteka_photo_worker_vault_auth.sql puis déployer la fonction avec verify_jwt=true. Sans secret dédié dans Vault, la fonction refuse tout appel. Générer dans Vault un secret hexadécimal de 64 caractères, distinct du JWT public de passerelle. Activer uniquement après validation.
    Le job Cron via pg_net/Vault doit authentifier la passerelle
    et le secret du worker, sans stocker la clé dans le SQL versionné.
 4. Mettre la tâche en service après le nettoyage de pré-lancement.
