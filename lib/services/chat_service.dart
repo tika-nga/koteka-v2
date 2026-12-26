@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'package:flutter_marketplace_template/main.dart';
 import 'package:flutter_marketplace_template/models/chat.dart';
@@ -317,6 +318,9 @@ Future<FetchResponse<Message>> sendMessage({
       Message.fromJson(response),
     );
   } catch (e) {
+    if (e is PostgrestException && e.code == '22023' && e.message.contains('coordonnées personnelles')) {
+      return FetchOneFailure(e.message);
+    }
     return FetchOneFailure(
       'Erreur lors de l’envoi du message : $e',
     );

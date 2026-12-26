@@ -13,6 +13,10 @@ on:
       - 'supabase/preparation/koteka_relay_calendar.sql'
       - 'supabase/preparation/koteka_relay_admin_settings.sql'
       - 'supabase/preparation/test_koteka_relay_admin_settings.sql'
+      - 'supabase/preparation/koteka_external_payment_preparation.sql'
+      - 'supabase/preparation/test_koteka_external_payment_preparation.sql'
+      - 'supabase/preparation/koteka_contact_privacy.sql'
+      - 'supabase/preparation/test_koteka_contact_privacy.sql'
       - 'supabase/preparation/test_koteka_relay_calendar.sql'
       - 'supabase/preparation/test_koteka_relay_reservations.sql'
       - 'supabase/preparation/fixtures/relay_reservation_schema.sql'
@@ -63,4 +67,8 @@ jobs:
             -f supabase/preparation/koteka_relay_calendar.sql \
             -f supabase/preparation/test_koteka_relay_calendar.sql \
             -f supabase/preparation/koteka_relay_admin_settings.sql \
-            -f supabase/preparation/test_koteka_relay_admin_settings.sql
+            -f supabase/preparation/test_koteka_relay_admin_settings.sql \
+            -f supabase/preparation/koteka_external_payment_preparation.sql \
+            -f supabase/preparation/test_koteka_external_payment_preparation.sql \
+            -f supabase/preparation/koteka_contact_privacy.sql \
+            -f supabase/preparation/test_koteka_contact_privacy.sql

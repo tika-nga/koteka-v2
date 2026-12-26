@@ -23,3 +23,8 @@ create table public.annonces (
 create table public.koteka_user_blocks(blocker_id uuid,blocked_id uuid);
 create schema koteka_moderation;
 create table koteka_moderation.suspensions(user_id uuid,until_at timestamptz);
+
+-- Minimal fixture for privacy triggers only.
+create table public.messages(id uuid primary key default gen_random_uuid(),text text,read_at timestamptz);
+create table public.users(id uuid primary key,nickname text,email text);
+grant usage on schema koteka_moderation to authenticated;
