@@ -7,6 +7,7 @@ on:
       - immobilier-location-vente
       - lancement-gratuit-2026-12-31
       - main
+      - preparation-notifications-fcm
     paths:
       - 'supabase/preparation/koteka_relay_reservations.sql'
       - 'supabase/preparation/koteka_relay_cash_fee.sql'
@@ -17,6 +18,9 @@ on:
       - 'supabase/preparation/test_koteka_external_payment_preparation.sql'
       - 'supabase/preparation/koteka_contact_privacy.sql'
       - 'supabase/preparation/test_koteka_contact_privacy.sql'
+      - 'supabase/preparation/koteka_push_worker_delivery_queue.sql'
+      - 'supabase/preparation/test_koteka_push_worker_delivery_queue.sql'
+      - 'supabase/functions/koteka-push-notifications/**'
       - 'supabase/preparation/koteka_push_notification_preparation.sql'
       - 'supabase/preparation/test_koteka_push_notification_preparation.sql'
       - 'supabase/preparation/koteka_relay_admin_staff.sql'
@@ -79,4 +83,12 @@ jobs:
             -f supabase/preparation/koteka_push_notification_preparation.sql \
             -f supabase/preparation/test_koteka_push_notification_preparation.sql \
             -f supabase/preparation/koteka_relay_admin_staff.sql \
-            -f supabase/preparation/test_koteka_relay_admin_staff.sql
+            -f supabase/preparation/test_koteka_relay_admin_staff.sql \
+            -f supabase/preparation/koteka_push_worker_delivery_queue.sql \
+            -f supabase/preparation/test_koteka_push_worker_delivery_queue.sql
+      - name: Test FCM worker without network
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run mock FCM tests
+        run: node --test supabase/functions/koteka-push-notifications/worker.test.mjs

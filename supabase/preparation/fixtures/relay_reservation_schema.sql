@@ -29,3 +29,9 @@ create table public.conversations(id uuid primary key, buyer_id uuid,seller_id u
 create table public.messages(id uuid primary key default gen_random_uuid(),conversation_id uuid,sender_id uuid,text text,read_at timestamptz);
 create table public.users(id uuid primary key,nickname text,email text);
 grant usage on schema koteka_moderation to authenticated;
+
+-- Test-only stand-in for the private Supabase Vault interface.
+create role service_role nologin;
+create schema vault;
+create table vault.decrypted_secrets(name text,decrypted_secret text);
+alter table public.annonces add column city text;
