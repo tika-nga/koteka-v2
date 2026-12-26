@@ -1,0 +1,12 @@
+# Koteka : préparation de l'envoi des alertes push Android
+
+Aucun envoi réel ni tâche planifiée n'est activé par ce code. La version Android 1.0.0 build 10 sait déjà enregistrer un appareil autorisé et afficher une alerte générique. Ce worker est une préparation serveur compatible, séparée du build signé. Les paiements et WhatsApp ne sont pas concernés.
+
+- Une file privée d'événements non lus est développée en livraisons par appareil Android.
+- Les appareils inactifs depuis 30 jours et les événements de plus de 30 minutes sont ignorés. Les événements de plus de 24 h et leurs livraisons sont purgés au passage du worker.
+- Le serveur réserve au maximum cinq livraisons, revalide destinataire, blocages, lecture et appareil avant envoi, utilise des baux, reprises bornées et déduplique par événement/appareil. L'envoi FCM est au mieux une sémantique au moins une fois (un timeout après acceptation peut produire un doublon). Un token n'est retiré qu'en cas d'erreur FCM UNREGISTERED explicite.
+- L'alerte ne contient aucune donnée d'annonce, aucun numéro, identifiant d'interlocuteur ni contenu. Android peut refuser l'affichage selon les permissions ; ne pas contourner ce choix.
+- Envoi via Firebase Cloud Messaging HTTP v1 et OAuth2 (compte de service). Voir https://firebase.google.com/docs/cloud-messaging/send/v1-api. Compte de service à accès minimal à l'envoi FCM du projet Android utilisé par Koteka. Jamais de clé serveur dans Git, dans le client, dans les logs ni dans un chat.
+- Pour mise en service : confirmer projet Firebase exact et API FCM HTTP v1 active, fournir le JSON de compte de service dans le secret Edge Function KOTEKA_FCM_SERVICE_ACCOUNT, générer un secret hexadécimal de 64 caractères dans Vault sous koteka_push_worker_secret, autoriser la passerelle JWT et configurer KOTEKA_PUSH_ENABLED=true seulement après test isolé.
+- Le job à créer ensuite invoque POST /functions/v1/koteka-push-notifications avec le JWT public de passerelle et le secret dédié chargé depuis Vault. Ne pas programmer un job tant que les identifiants Firebase ne sont pas disponibles. Ne pas réutiliser le secret photo.
+- Contrôler réception sur deux téléphones, au premier plan, arrière-plan et application fermée (avec notifications autorisées), absence de donnée privée, arrivée après déconnexion/changement de compte, suppression du token invalide, absence de notification pour un message déjà lu. Les tests Node simulés et les tests SQL isolés n'envoient pas de message réel.
