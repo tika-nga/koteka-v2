@@ -1,0 +1,73 @@
+name: Publish signed Koteka APK (build 14)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-koteka-build14.yml']
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: write
+concurrency:
+  group: publish-koteka-build14
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    if: github.repository == 'tika-nga/koteka-v2'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RUN_ID: '51990959393'
+      ARTIFACT_ID: '17929438244'
+      ARCHIVE_SHA: 'f99ec1a526ad62f7c47cb23499d54b2dd6bb25e89718fb54937480ad021c6b4d'
+      SOURCE_SHA: '39b76dae5ebd6c892ef5f8fde2dae5930c518694'
+      RELEASE_TAG: 'v1.0.0-build14'
+      APK_SIZE: '66442882'
+    steps:
+      - name: Fetch and verify the previously approved signed build
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api "repos/$GH_REPO/actions/runs/$RUN_ID" | jq -e --arg sha "$SOURCE_SHA" '.conclusion == "success" and .head_sha == $sha'
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID" | jq -e --arg sha "$SOURCE_SHA" --arg digest "sha256:$ARCHIVE_SHA" '.expired == false and .name == "koteka-release-apk" and .workflow_run.head_sha == $sha and .digest == $digest'
+          gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" > signed-apk.zip
+          echo "$ARCHIVE_SHA  signed-apk.zip" | sha256sum --check
+          python3 - <<'PY'
+          import os, zipfile
+          with zipfile.ZipFile("signed-apk.zip") as z:
+              members=[m for m in z.infolist() if not m.is_dir()]
+              assert len(members)==1 and members[0].filename.lower().endswith(".apk"), members
+              assert members[0].file_size==int(os.environ["APK_SIZE"])
+              with z.open(members[0]) as src, open("Koteka.apk","wb") as dst:
+                  import shutil
+                  shutil.copyfileobj(src,dst)
+          PY
+          sha256sum Koteka.apk > Koteka.apk.sha256
+          cat Koteka.apk.sha256
+      - name: Publish only the validated APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            echo "Release already exists; refusing to overwrite." >&2
+            exit 1
+          fi
+          cat > notes.txt <<'EOF'
+          Koteka 1.0.0 — build 14 (Android).
+
+          Application officielle de petites annonces pour Kinshasa.
+          Publication des annonces gratuite, messagerie et point relais sur rendez-vous.
+
+          Téléchargez uniquement le fichier Koteka.apk de cette publication.
+          Google Play sera disponible après validation par Google.
+          Le fichier .sha256 permet de vérifier l'intégrité de l'APK.
+          EOF
+          gh release create "$RELEASE_TAG" Koteka.apk Koteka.apk.sha256 --target "$SOURCE_SHA" --title "Koteka 1.0.0 — Android (build 14)" --notes-file notes.txt --draft
+          gh release view "$RELEASE_TAG" --json isDraft,assets | jq -e --argjson size "$APK_SIZE" '.isDraft and ([.assets[] | select(.name == "Koteka.apk" and .size == $size and .state == "uploaded")] | length == 1)'
+          mkdir verified-download
+          gh release download "$RELEASE_TAG" --pattern Koteka.apk --dir verified-download
+          cmp Koteka.apk verified-download/Koteka.apk
+          gh release edit "$RELEASE_TAG" --draft=false --latest
+          gh release view "$RELEASE_TAG" --json isDraft,isPrerelease,url,assets | jq -e '.isDraft == false and .isPrerelease == false'
+          gh release view "$RELEASE_TAG" --json url,assets
