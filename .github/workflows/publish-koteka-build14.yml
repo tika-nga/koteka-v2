@@ -34,14 +34,18 @@ jobs:
           gh api "repos/$GH_REPO/actions/artifacts/$ARTIFACT_ID/zip" > signed-apk.zip
           echo "$ARCHIVE_SHA  signed-apk.zip" | sha256sum --check
           python3 - <<'PY'
-          import os, zipfile
+          import os, zipfile, hashlib, shutil, re
           with zipfile.ZipFile("signed-apk.zip") as z:
               members=[m for m in z.infolist() if not m.is_dir()]
-              assert len(members)==1 and members[0].filename.lower().endswith(".apk"), members
-              assert members[0].file_size==int(os.environ["APK_SIZE"])
-              with z.open(members[0]) as src, open("Koteka.apk","wb") as dst:
-                  import shutil
+              assert sorted(m.filename for m in members)==["SHA256SUMS.txt","koteka-release.apk"], members
+              apk=z.getinfo("koteka-release.apk")
+              assert apk.file_size==int(os.environ["APK_SIZE"])
+              check=z.read("SHA256SUMS.txt").decode("utf-8").strip().split()
+              assert len(check)==2 and re.fullmatch(r"[a-fA-F0-9]{64}",check[0]) and check[1].lstrip("*")=="koteka-release.apk", check
+              with z.open(apk) as src, open("Koteka.apk","wb") as dst:
                   shutil.copyfileobj(src,dst)
+              with open("Koteka.apk","rb") as f:
+                  assert hashlib.file_digest(f,"sha256").hexdigest().lower()==check[0].lower(), "APK checksum mismatch"
           PY
           sha256sum Koteka.apk > Koteka.apk.sha256
           cat Koteka.apk.sha256
